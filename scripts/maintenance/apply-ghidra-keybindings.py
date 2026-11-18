@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--apply', action='store_true')
-parser.add_argument('--tool', type=Path, default=Path.home() / '.config/ghidra/ghidra_12.2_DEV/tools/_code_browser.tcd')
+parser.add_argument('--tool', type=Path, default=Path.home() / '.config/ghidra/ghidra_12.2_PUBLIC/tools/_code_browser.tcd')
 args = parser.parse_args()
 profile = Path(__file__).resolve().parents[2] / 'configs/ghidra/ida-linux.kbxml'
 new = ET.parse(profile).getroot()

@@ -191,7 +191,7 @@ if [ "$DO_PKGS" = "1" ]; then
     ok "Pacman пакеты установлены"
 
     # Keep the existing working Ghidra development build on this machine.
-    if [[ ! -x "$HOME/Tools/ghidra/build/dist/ghidra_12.2_DEV/ghidraRun" ]] && ! command -v ghidra >/dev/null; then
+    if [[ ! -x "$HOME/Tools/ghidra_12.2_PUBLIC/ghidraRun" && ! -x "$HOME/Tools/ghidra/build/dist/ghidra_12.2_DEV/ghidraRun" ]] && ! command -v ghidra >/dev/null; then
         sudo pacman -S --needed --noconfirm ghidra
     fi
 

@@ -63,3 +63,17 @@ python ~/dotfiles/scripts/maintenance/apply-ghidra-keybindings.py --apply
 До первоначального оформления сохранены также `reverse-ghidra` и `BlackTiffany.theme` в каталоге `20261030-090306`.
 
 Масштаб FlatLaf: https://www.formdev.com/flatlaf/system-properties/
+
+## Обновление 2026-11-18
+
+Основной запуск переключён на официальный Ghidra 12.2 PUBLIC
+(`~/Tools/ghidra_12.2_PUBLIC`), профиль `~/.config/ghidra/ghidra_12.2_PUBLIC`.
+Архив ghidra_12.2_PUBLIC_20261016.zip проверен по SHA256 GitHub:
+`2c2cd776db3c1f6a097ba418922378ac3649cadd5e844a6f5f088ae628a7be67`.
+DEV сохранён как резервный вариант. Профиль скопирован отдельно, проекты
+не открывались и не изменялись. Тема, масштаб 100%, tool profiles и GhidraMCP
+сохранены. Проверены headless-запуск 12.2 PUBLIC и загрузка класса GhidraMCP;
+работа GUI/bridge на реальном проекте проверяется при следующем запуске.
+
+ImHex 1.38.1 и Syncthing 2.1.7 совпадают с официальными latest-релизами
+на дату проверки; переустановка не выполнялась. Сервис KOReader не прерывался.
