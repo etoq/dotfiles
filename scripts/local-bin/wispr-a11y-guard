@@ -10,7 +10,8 @@ from pathlib import Path
 import subprocess
 import time
 
-LIMIT = 32 * 1024 * 1024
+LIMIT = 16 * 1024 * 1024
+CRITICAL = 48 * 1024 * 1024
 HELPERS = {
     "/opt/wispr-flow-appimage/usr/lib/wispr-flow/resources/Release/wispr-flow-linux-helper",
     "/usr/lib/wispr-flow/resources/Release/wispr-flow-linux-helper",
@@ -105,7 +106,7 @@ def restart_app(pid, identity):
 def app_health(candidates, runtime, execute):
     """Recover an absent helper after 90 seconds or a repeatedly stuck queue.
 
-    Maximum two recoveries per hour, at least 30 minutes apart. No popup,
+    Two regular recoveries per hour. Allow one extra under severe pressure.
     no launch if the user closed Flow, no clipboard/dictation text access.
     """
     path = runtime / 'wispr-app-health.json'
@@ -130,19 +131,24 @@ def app_health(candidates, runtime, execute):
         previous = old.get('apps', {}).get(key, {})
         missing_since = previous.get('missing_since', now) if pid not in live_helpers else now
         queued = False
+        pressure = 0
         for helper in candidates:
             if helper_identity(int(helper)) is None:
                 continue
             try:
                 parent = int((Path('/proc') / helper / 'stat').read_text().rsplit(')', 1)[1].split()[1])
-                queued = queued or parent == pid
+                if parent == pid:
+                    queued = True
+                    pressure = max(pressure, candidates[helper]["bytes"])
             except (OSError, IndexError, ValueError):
                 pass
         repeated = queued and previous.get('queued', False)
         reason = 'stalled AT-SPI queue' if repeated else 'helper absent for 90 seconds'
         unhealthy = repeated or (pid not in live_helpers and now-missing_since >= 90)
         states[key] = {'missing_since': missing_since, 'queued': queued}
-        if execute and unhealthy and len(restarts) < 2 and (not restarts or now-restarts[-1] >= 1800):
+        critical = repeated and pressure >= CRITICAL
+        cooldown = 300 if critical else 1800
+        if execute and unhealthy and len(restarts) < (3 if critical else 2) and (not restarts or now-restarts[-1] >= cooldown):
             if restart_app(pid, identity):
                 restarts.append(now)
                 print(f'Restarted Wispr PID {pid}: {reason}', flush=True)

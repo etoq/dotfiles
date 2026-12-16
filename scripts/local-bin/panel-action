@@ -15,7 +15,10 @@ def music(command):
 def term(*args): launch(['kitty','--class','panel-tool','-e',*args])
 tools={'calc','ocr','hex','info','cc','timer','recent','ports','kill'}
 if action in tools: term(str(H/'.local/bin/otter-tools'),action)
-elif action=='launcher': launch(['kitty','--class','otter','--override','remember_window_size=no','--override','initial_window_width=500','--override','initial_window_height=420','--override','window_padding_width=22.5 12.75 7.5 17.25','--override','background=#101B20','--override','foreground=#C5D6D8','-e',str(H/'.local/bin/otter-launcher')])
+elif action=='launcher':
+    silver=(H/'.config/desktop-theme/current').resolve().name=='mono'
+    os.environ.pop('NO_COLOR',None)
+    launch(['kitty','--class','otter','--override','remember_window_size=no','--override','initial_window_width=500','--override','initial_window_height=420','--override','window_padding_width=22.5 12.75 7.5 17.25','--override','background=#0a0a0a' if silver else 'background=#101B20','--override','foreground=#dedede' if silver else 'foreground=#C5D6D8','-e',str(H/'.local/bin/otter-launcher')])
 elif action=='monitor': launch(['kitty','--class','panel-monitor','--start-as=fullscreen','-e','btop'])
 elif action=='network': term('nmtui')
 elif action=='vpn': launch([str(H/'.local/bin/desktop-app'),'open','throne'])
@@ -26,7 +29,14 @@ elif action=='notes': launch([str(H/'.local/bin/otter-new-note')])
 elif action=='power': term(str(H/'bin/powermenu'))
 elif action=='lock': launch([str(H/'bin/screen-lock')])
 elif action=='color': launch([str(H/'bin/xcolor-pick')])
-elif action=='shot': launch(['flameshot','gui'])
+elif action=='shot':
+    # Use the running tray instance without starting a second Qt accessibility client.
+    bus=['busctl','--user','--timeout=2s']
+    dest='org.flameshot.Flameshot'
+    available=sp.run(bus+['introspect',dest,'/',dest],capture_output=True,text=True)
+    if (available.returncode or '.captureScreen' not in available.stdout
+        or sp.run(bus+['--expect-reply=no','call',dest,'/',dest,'captureScreen']).returncode):
+        launch(['flameshot','gui'])
 elif action=='files': term('yazi',str(H))
 elif action=='wallpaper': launch([str(H/'bin/random_wallpaper')])
 elif action=='clipboard': launch([str(H/'.local/bin/clipmenu.sh')])
