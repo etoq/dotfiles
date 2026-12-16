@@ -1,0 +1,17 @@
+[Unit]
+Description=X11 ScreenSaver inhibition for the GTK desktop portal
+PartOf=graphical-session.target
+ConditionEnvironment=DISPLAY
+ConditionFileIsExecutable=%h/.local/lib/xssproxy/xssproxy
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.ScreenSaver
+ExecStart=%h/.local/lib/xssproxy/xssproxy
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_UNIX
+TimeoutStartSec=5s
+Restart=on-failure
+RestartSec=5s

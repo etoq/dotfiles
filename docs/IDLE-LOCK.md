@@ -14,6 +14,27 @@ XResetScreenSaver и ScreenSaverSuspend сторонних приложений.
 даёт ему завершить начальную отрисовку и гасит монитор через DPMS.
 Ни служба, ни помощник не вызывают suspend/hibernate.
 
+## Запросы GTK в Awesome
+
+Для портала GTK служба `xssproxy.service` принимает запросы `Inhibit` и
+`UnInhibit` через `org.freedesktop.ScreenSaver` и передаёт их расширению
+XScreenSaver. Это устраняет ошибку портала при отсутствии владельца имени.
+Отсчёт по XInput2 и исключения MPRIS по-прежнему ведёт `idle-screen-lock`.
+Запрос к XScreenSaver сам по себе не отменяет блокировку через 600 секунд.
+
+После переноса на другую машину собери [xssproxy 1.1.2](https://github.com/vincentbernat/xssproxy/tree/b1ad139652283fa17ed41d35e6fde3cb27c3b20f)
+от обычного пользователя. Нужны cc, pkg-config, glib2, libx11, libxss и dbus.
+Сборка проверяет SHA-256 двух файлов до компиляции. Скрипт принимает путь к
+локальным исходникам, без аргументов скачивает закреплённую ревизию.
+После установки ссылок dotfiles Awesome запустит службу при следующем входе.
+
+```bash
+~/dotfiles/scripts/maintenance/install-xssproxy.sh
+systemctl --user daemon-reload
+systemctl --user start xssproxy.service
+systemctl --user is-active xssproxy.service idle-screen-lock.service
+```
+
 ## Исключение для видео
 
 Раз в пять секунд проверяется MPRIS PlaybackStatus. Пока воспроизводится

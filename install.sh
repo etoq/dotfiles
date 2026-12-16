@@ -264,6 +264,7 @@ if [ "$DO_CONFIGS" = "1" ]; then
     link "configs/warpd" "$HOME/.config/warpd"
     link "configs/udiskie/config.yml" "$HOME/.config/udiskie/config.yml"
     link "configs/systemd/user/idle-screen-lock.service" "$HOME/.config/systemd/user/idle-screen-lock.service"
+    link "configs/systemd/user/xssproxy.service" "$HOME/.config/systemd/user/xssproxy.service"
     link "configs/systemd/user/study.service" "$HOME/.config/systemd/user/study.service"
     link "configs/systemd/user/wallpaper-rotate.service" "$HOME/.config/systemd/user/wallpaper-rotate.service"
     link "configs/systemd/user/wallpaper-rotate.timer" "$HOME/.config/systemd/user/wallpaper-rotate.timer"
