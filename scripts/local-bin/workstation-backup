@@ -181,6 +181,7 @@ def main():
 
 def run_backup(resources):
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--no-prune', action='store_true', help='Verify this backup without retiring any cloud versions')
     execution=parser.add_mutually_exclusive_group()
     execution.add_argument('--run-once',action='store_true')
     execution.add_argument('--scheduled',choices=['full','keepass'])
@@ -254,7 +255,7 @@ def run_backup(resources):
             if plan['destination'].get('folder_uid',node['uid'])!=node['uid']:raise RuntimeError('Backup root UID changed; retention stopped')
             plan['destination']['folder_uid']=node['uid'];atomic_json(PLAN,plan)
             phase('retention','Повтор незавершённой очистки только проверенных старых версий')
-            retired=prune_verified(plan,stage,cli,cli_json)
+            retired=[] if args.no_prune else prune_verified(plan,stage,cli,cli_json)
             # A recent timer retry after a cleanup error can reuse its fully
             # verified snapshot instead of uploading another large archive.
             if args.scheduled and previous.get('state')=='error':
@@ -278,7 +279,7 @@ def run_backup(resources):
             with contextlib.closing(sqlite3.connect((H/db_name).as_uri()+'?mode=ro',uri=True)) as source_db, contextlib.closing(sqlite3.connect(db_copy)) as dest_db:
                 source_db.backup(dest_db)
         for attempt in range(3):
-            cmd=['tar','--create','--file',str(archive),'--directory',str(H),'--acls','--xattrs','--sparse','--use-compress-program=zstd -T2 -3']
+            cmd=['tar','--create','--file',str(archive),'--directory',str(H),'--acls','--xattrs','--sparse','--use-compress-program=zstd -T2 -12']
             cmd += ['--exclude='+pattern for pattern in plan.get('exclude',[])]
             cmd += ['./'+name for name in sources if name!=db_name]
             if db_name in sources: cmd += ['--directory',str(db_root),'./'+db_name]
@@ -325,7 +326,7 @@ def run_backup(resources):
         plan['note']='Uploaded, downloaded and restore-verified. Full copies and standalone KeePass supplements have separate retention.';atomic_json(PLAN,plan)
         history={k:result.get(k) for k in history}
         phase('retention','Удаление только устаревших версий после проверки восстановления новой')
-        result['retired_versions']=prune_verified(plan,stage,cli,cli_json)
+        result['retired_versions']=[] if args.no_prune else prune_verified(plan,stage,cli,cli_json)
         atomic_json(record/'result.json',result);atomic_json(status,result)
         print('SUCCESS:',run_remote,flush=True);print('SHA256:',digest,flush=True);print('Restored and verified files:',count,flush=True)
     except BaseException as e:
