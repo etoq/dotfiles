@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Shuffle Black Tiffany wallpapers without repeats until the collection is exhausted."""
+"""Shuffle the active desktop theme wallpapers without repeats until the collection is exhausted."""
 import argparse
 import fcntl
 import json
@@ -14,21 +14,25 @@ def main():
     parser.add_argument('--restore', action='store_true', help='Reapply the current image without advancing')
     parser.add_argument('--list', action='store_true', help='List eligible images without changing anything')
     args = parser.parse_args()
-    images = Path.home() / 'Images'
-    candidates = sorted(str(p) for p in images.glob('tiffany-*')
+    home = Path.home()
+    config = Path(os.environ.get('XDG_CONFIG_HOME', home / '.config'))
+    mode = config / 'desktop-theme/current'
+    silver = mode.is_symlink() and mode.readlink().name == 'mono'
+    images = Path(__file__).resolve().parents[2] / 'Images/black-silver' if silver else home / 'Images'
+    candidates = sorted(str(p) for p in images.glob('*' if silver else 'tiffany-*')
                         if p.is_file() and p.suffix.lower() in ('.png', '.jpg', '.jpeg', '.webp'))
     if args.list:
         print('\n'.join(candidates))
         return
     if not candidates:
-        raise SystemExit('No Black Tiffany wallpapers in ~/Images; current background preserved.')
+        raise SystemExit(f'Нет обоев для активной темы в {images}.')
     if not os.environ.get('DISPLAY'):
         raise SystemExit('No X11 display; current background preserved.')
     state_dir = Path(os.environ.get('XDG_STATE_HOME', Path.home() / '.local/state')) / 'wallpaper'
     state_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (state_dir / 'lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        state_file = state_dir / 'rotation.json'
+        state_file = state_dir / ('black-silver.json' if silver else 'rotation.json')
         try:
             state = json.loads(state_file.read_text())
             if not isinstance(state, dict):
@@ -52,7 +56,7 @@ def main():
             selected = queue.pop()
         subprocess.run(['feh', '--no-fehbg', '--bg-fill', selected], check=True, timeout=30)
         state = {'current': selected, 'remaining': queue}
-        temporary = state_dir / 'rotation.json.tmp'
+        temporary = state_file.with_suffix('.tmp')
         with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as output:
             json.dump(state, output, ensure_ascii=False, indent=2)
         temporary.replace(state_file)

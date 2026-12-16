@@ -202,6 +202,30 @@ def vm_state(domain):
     return virsh('domstate', valid_uuid(domain)).strip()
 
 
+def prepare_malware_network(domain):
+    network = 'malware-isolated'
+    devices = ET.fromstring(virsh('dumpxml', domain)).find('devices')
+    interfaces = devices.findall('interface')
+    if len(interfaces) != 1 or interfaces[0].get('type') != 'network' or not interfaces[0].findall(f"source[@network='{network}']"):
+        raise RuntimeError('malware-lab должна иметь один интерфейс в malware-isolated.')
+    net = ET.fromstring(virsh('net-dumpxml', network))
+    if (net.find('forward') is not None or net.find("dns[@enable='no']") is None
+            or net.find("bridge[@name='virbr-mal']") is None):
+        raise RuntimeError('Проверь изоляцию malware-isolated: мост virbr-mal, без forward/NAT и DNS.')
+    status = checked(['systemctl', 'show', 'nftables.service',
+                      '-p', 'Result', '-p', 'ExecMainExitTimestampMonotonic'])
+    fields = dict(line.split('=', 1) for line in status.splitlines())
+    if fields.get('Result') != 'success' or int(fields.get('ExecMainExitTimestampMonotonic') or 0) <= 0:
+        raise RuntimeError('Правила nftables не загружены в текущей сессии. Выполни sudo systemctl start nftables.service.')
+    active = virsh('net-list', '--name').splitlines()
+    if network not in active:
+        try:
+            virsh('net-start', network)
+        except RuntimeError:
+            if network not in virsh('net-list', '--name').splitlines():
+                raise
+
+
 def vm_inventory():
     result = []
     for domain in virsh('list', '--all', '--uuid').splitlines():
@@ -262,6 +286,8 @@ def vm_menu(ui):
                 if not virsh('snapshot-list', domain, '--name').strip():
                     ui.notify('ВМ · проверка', 'Сначала создай базовый снимок выключенной debian_RE через это меню.')
                     continue
+            if vm['name'] == 'malware-lab':
+                prepare_malware_network(domain)
             virsh('start', domain)
             ui.notify('ВМ', 'Запущена: ' + vm['name'])
         elif action == 'shutdown':

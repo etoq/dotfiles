@@ -43,6 +43,8 @@ call([H/'.local/bin/desktop-app','ensure-service','udiskie'])
 once('picom',['picom','--config',H/'.config/picom/picom.conf'])
 once('greenclip',['greenclip','daemon'])
 once('flameshot',['flameshot'])
+warpd=H/'.local/bin/warpd'
+if warpd.is_file():once('warpd',[warpd,'-f'])
 once('gammastep',['gammastep','-m','randr'])
 once('battery-alert',[H/'bin/battery-alert'])
 

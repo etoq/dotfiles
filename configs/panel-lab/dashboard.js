@@ -130,6 +130,33 @@ app.connect('activate',()=>{
  const refreshId=GLib.timeout_add(GLib.PRIORITY_DEFAULT,1000,()=>{refreshVolume();refreshBrightness();return GLib.SOURCE_CONTINUE;});
  app.connect('shutdown',()=>GLib.source_remove(refreshId));
  const footer=box(false,12);
+ const themeCommand=H+'/.local/bin/desktop-theme';
+ const themes=[['tiffany','Black Tiffany'],['mono','Black Silver']];
+ const themeLabel=label('Тема','tool-title');
+ footer.pack_start(themeLabel,false,false,0);
+ const themeButtons=themes.map(([mode,name])=>{
+  const button=new Gtk.Button({label:name});
+  button.set_sensitive(false);
+  button.connect('clicked',()=>{
+   themeButtons.forEach(b=>b.set_sensitive(false));
+   themeLabel.set_text('Смена…');
+   request([themeCommand,mode],()=>refreshTheme(),err=>refreshTheme(err));
+  });
+  footer.pack_start(button,false,false,0);
+  return button;
+ });
+ function refreshTheme(error=''){
+  request([themeCommand,'status'],mode=>{
+   css.load_from_path(H+'/.config/panel-lab/dashboard.css');
+   themeLabel.set_text(error?'Ошибка':'Тема');
+   themeLabel.set_tooltip_text(error||null);
+   themes.forEach(([id,name],i)=>{
+    themeButtons[i].set_label((mode===id?'✓  ':'')+name);
+    themeButtons[i].set_sensitive(mode!==id);
+   });
+  },err=>{themeLabel.set_text('Ошибка');themeLabel.set_tooltip_text(err);});
+ }
+ refreshTheme();
  const power=new Gtk.Button({label:'󰐥  Питание'});power.get_style_context().add_class('power');power.connect('clicked',()=>action('power'));footer.pack_end(power,false,false,0);main.pack_start(footer,false,false,0);
  win.show_all();mute.grab_focus();
 

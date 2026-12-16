@@ -19,7 +19,7 @@ callback          = ""
 # ── OVERLAY — картинка по центру ─────────────────────────────────────────────
 [overlay]
 # Увеличили размер картинки с 36x10 до 65x14 (сделали её широкой панорамой)
-overlay_cmd = "chafa -s 46x14 --colors=full \"$HOME/.config/otter-launcher/image.png\""
+overlay_cmd = '"$HOME/dotfiles/scripts/local-bin/otter-dolphin"'
 overlay_trimmed_lines = 0
 overlay_height        = 14
 move_overlay_right    = 2
@@ -336,9 +336,21 @@ unbind_proc = false
 # ── Реверс и CTF ──────────────────────────────────────────────
 
 [[modules]]
+description = "IDA Free"
+prefix = "ida"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module ida"
+unbind_proc = false
+
+[[modules]]
 description = "Ghidra"
 prefix = "ghi"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module ghi"
+unbind_proc = false
+
+[[modules]]
+description = "Linux RE Atlas"
+prefix = "atl"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module atl"
 unbind_proc = false
 
 [[modules]]
@@ -494,6 +506,12 @@ unbind_proc = false
 description = "Процессы"
 prefix = "kill"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module kill"
+unbind_proc = false
+
+[[modules]]
+description = "WireGuard · A/D"
+prefix = "wg"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module wg"
 unbind_proc = false
 
 [[modules]]

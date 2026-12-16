@@ -1,0 +1,101 @@
+@importtheme "dark";
+
+@def default_bg_color #171717;
+@def default_bg_color_darker #090909;
+@def default_text_color #e0e0e0;
+@def default_border_color #353535;
+@def blue_border_color_hover #c8c8c8;
+@def blue_border_color_focus #e6e6e6;
+@def blue_border_color_lighter #ffffff;
+@def blue_border_color_darker #929292;
+@def dark_disabled_text_color #a0a0a0;
+@def dock_title_bg_color #242424;
+@def menu_border_color #353535;
+@def menu_selected_item_bg_color #353535;
+
+QMenuBar, QMenu, QToolBar, DockWidgetTitle, log_widget_t
+{
+    background-color: #171717;
+    color: #e0e0e0;
+}
+QMenu::item:selected, QMenuBar::item:selected, QTabBar::tab:selected
+{
+    background-color: #353535;
+    color: #ffffff;
+}
+navband_t
+{
+    qproperty-lib-function: #d9d9d9;
+    qproperty-function: #aaaaaa;
+    qproperty-code: #777777;
+    qproperty-data: #505050;
+    qproperty-undefined: #313131;
+    qproperty-extern: #c7c7c7;
+    qproperty-lumina-function: #8c8c8c;
+    qproperty-cursor: #ffffff;
+    qproperty-auto-analysis-cursor: #e6e6e6;
+}
+
+CustomIDAMemo
+{
+    qproperty-line-bg-default: #090909;
+    qproperty-line-bg-selected: #353535;
+    qproperty-line-bg-highlight: #424242;
+    qproperty-line-fg-default: #e0e0e0;
+    qproperty-line-fg-insn: #ffffff;
+    qproperty-line-fg-keyword: #ffffff;
+    qproperty-line-fg-register-name: #c8c8c8;
+    qproperty-line-fg-line-prefix: #aaaaaa;
+    qproperty-line-fg-opcode-byte: #a0a0a0;
+    qproperty-line-fg-regular-comment: #aaaaaa;
+    qproperty-line-fg-repeatable-comment: #aaaaaa;
+    qproperty-line-fg-automatic-comment: #aaaaaa;
+    qproperty-line-fg-code-name: #f0f0f0;
+    qproperty-line-fg-dummy-code-name: #f0f0f0;
+    qproperty-line-fg-regular-data-name: #d6d6d6;
+    qproperty-line-fg-dummy-data-name: #d6d6d6;
+    qproperty-line-fg-numlit-in-insn: #d6d6d6;
+    qproperty-line-fg-numlit-in-data: #d6d6d6;
+    qproperty-line-fg-strlit-in-insn: #bcbcbc;
+    qproperty-line-fg-strlit-in-data: #bcbcbc;
+    qproperty-line-fg-charlit-in-insn: #bcbcbc;
+    qproperty-line-fg-charlit-in-data: #bcbcbc;
+    qproperty-line-fg-libfunc: #eaeaea;
+    qproperty-line-fg-import-name: #eaeaea;
+    qproperty-line-fg-locvar: #dcdcdc;
+    qproperty-line-fg-code-xref: #e6e6e6;
+    qproperty-line-fg-data-xref: #bcbcbc;
+    qproperty-line-fg-code-xref-to-tail: #e6e6e6;
+    qproperty-line-fg-data-xref-to-tail: #bcbcbc;
+    qproperty-line-fg-demangled-name: #d6d6d6;
+    qproperty-line-fg-extra-line: #bcbcbc;
+    qproperty-line-fg-alt-opnd: #d6d6d6;
+    qproperty-line-fg-hidden: #919191;
+    qproperty-line-fg-asm-directive: #d6d6d6;
+    qproperty-line-fg-macro: #d6d6d6;
+    qproperty-line-fg-segment-name: #aaaaaa;
+    qproperty-line-fg-dummy-unknown-name: #c8c8c8;
+    qproperty-line-fg-unknown-name: #c8c8c8;
+    qproperty-line-fg-collapsed-line: #c8c8c8;
+    qproperty-line-pfx-libfunc: #dadada;
+    qproperty-line-pfx-insn: #aaaaaa;
+    qproperty-line-pfx-data: #909090;
+    qproperty-line-pfx-unexplored: #868686;
+    qproperty-line-pfx-extern: #c8c8c8;
+    qproperty-line-pfx-lumina: #bcbcbc;
+    qproperty-line-bgovl-current-line: rgba(115, 115, 115, 0.22);
+    qproperty-line-pfx-current-line: #e6e6e6;
+    qproperty-line-pfx-current-item: #ffffff;
+    qproperty-graph-bg-top: #101010;
+    qproperty-graph-bg-bottom: #101010;
+    qproperty-graph-node-title-normal: #242424;
+    qproperty-graph-node-title-selected: #353535;
+    qproperty-graph-node-title-current: #404040;
+    qproperty-graph-node-frame-selected: #e6e6e6;
+    qproperty-graph-edge-normal: #aaaaaa;
+    qproperty-graph-edge-yes: #e0e0e0;
+    qproperty-graph-edge-no: #8e8e8e;
+    qproperty-graph-edge-selected: #ffffff;
+    qproperty-graph-edge-high: #ffffff;
+    qproperty-caret: #ffffff;
+}

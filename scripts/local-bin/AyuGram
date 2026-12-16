@@ -2,4 +2,9 @@
 set -euo pipefail
 # Use the GTK portal file chooser instead of the generic light Qt dialog.
 export QT_QPA_PLATFORMTHEME=xdgdesktopportal
+# Compatibility for builds linked against libjxl 0.12.
+compat_jxl="$HOME/.local/lib/ayugram-jxl-0.12"
+if [[ -r "$compat_jxl/libjxl.so.0.12" ]]; then
+    export LD_LIBRARY_PATH="$compat_jxl${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
 exec /usr/bin/AyuGram "$@"

@@ -31,8 +31,8 @@ application/x-raw-disk-image-xz-compressed=yazi.desktop
 application/sql=sqlitebrowser.desktop
 application/vnd.sqlite3=sqlitebrowser.desktop
 inode/directory=yazi.desktop
-x-scheme-handler/tg=com.ayugram.desktop.desktop;
-x-scheme-handler/tonsite=com.ayugram.desktop.desktop;
+x-scheme-handler/tg=userapp-AyuGram Desktop-U0SXZ3.desktop
+x-scheme-handler/tonsite=userapp-AyuGram Desktop-SJ2YZ3.desktop
 application/x-extension-htm=zen.desktop
 application/x-extension-html=zen.desktop
 application/x-extension-shtml=zen.desktop
@@ -46,11 +46,12 @@ x-scheme-handler/dsh=deepseek-ai-dsh-desktop.desktop
 x-scheme-handler/codex=chatgpt.desktop
 x-scheme-handler/zcode=zcode.desktop
 x-scheme-handler/qwenwork-cn=qwen-work-cn.desktop
+x-scheme-handler/vpn=incy.desktop
 
 [Added Associations]
 application/pdf=rocks.koreader.koreader.desktop;
-x-scheme-handler/tg=com.ayugram.desktop.desktop;
-x-scheme-handler/tonsite=com.ayugram.desktop.desktop;
+x-scheme-handler/tg=com.ayugram.desktop.desktop;userapp-AyuGram Desktop-U0SXZ3.desktop;
+x-scheme-handler/tonsite=com.ayugram.desktop.desktop;userapp-AyuGram Desktop-SJ2YZ3.desktop;
 x-scheme-handler/http=zen.desktop;
 x-scheme-handler/https=zen.desktop;
 x-scheme-handler/chrome=zen.desktop;

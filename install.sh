@@ -259,6 +259,7 @@ fi
 if [ "$DO_CONFIGS" = "1" ]; then
     link "configs/applications/imhex.desktop" "$HOME/.local/share/applications/imhex.desktop"
     link "configs/applications/nvim.desktop" "$HOME/.local/share/applications/nvim.desktop"
+    link "configs/applications/wireguard-ad.desktop" "$HOME/.local/share/applications/wireguard-ad.desktop"
     link "configs/alsa/asoundrc" "$HOME/.asoundrc"
     link "configs/warpd" "$HOME/.config/warpd"
     link "configs/udiskie/config.yml" "$HOME/.config/udiskie/config.yml"
@@ -307,6 +308,7 @@ if [ "$DO_CONFIGS" = "1" ]; then
     link "configs/environment.d/60-black-tiffany.conf" "$HOME/.config/environment.d/60-black-tiffany.conf"
     link "configs/autostart/easyeffects.desktop" "$HOME/.config/autostart/easyeffects.desktop"
     link "configs/autostart/wispr-flow.desktop" "$HOME/.config/autostart/wispr-flow.desktop"
+    link "themes/IDA/Black Silver" "$HOME/.idapro/themes/Black Silver"
     link "themes/Ghidra/BlackTiffany.theme" "$HOME/.local/share/ghidra/BlackTiffany.theme"
 
     mkdir -p "$HOME/.themes"
@@ -337,6 +339,7 @@ if [ "$DO_CONFIGS" = "1" ]; then
     link "configs/otter-launcher/config.toml" "$HOME/.config/otter-launcher/config.toml"
     link "configs/rofi/config.rasi"       "$HOME/.config/rofi/config.rasi"
     link "configs/rofi/tiffany.rasi"      "$HOME/.config/rofi/tiffany.rasi"
+    "$DOTFILES_DIR/scripts/local-bin/desktop-theme" init
     link "configs/picom/picom.conf"       "$HOME/.config/picom/picom.conf"
     link "configs/betterlockscreen/custom-pre.sh" "$HOME/.config/betterlockscreen/custom-pre.sh"
     link "configs/betterlockscreen/custom-post.sh" "$HOME/.config/betterlockscreen/custom-post.sh"
@@ -375,7 +378,7 @@ if [ "$DO_SCRIPTS" = "1" ]; then
 
     mkdir -p "$HOME/.local/bin" "$HOME/bin"
 
-    LOCAL_SCRIPTS=(tiffany-picker yazi-file-action audio-preset portable-status tiffany-weather wispr-context wispr-lock workstation-update tiffany-translator lazyssh lazyssh-install translate desktop-app study tiffany-calculator cheat-data workstation-tools workstation-files fan-toggle wallpaper-rotate workstation-away idle-screen-lock imhex proton-quota workstation-status workstation-backup wispr-flow wispr-a11y-guard proton-drive proton-drive-install workstation-root-audit deck-system tiffany-theme verify-kernel-stack polybar-workspaces disable-middle-click awesome-session-start awesome-preview panel-action panel-data panel-switch panel-dashboard panel-autostart reverse-ghidra AyuGram cheat-fish cheat-sxhkd check-sleep-callback check-nvidia-sleep clean-meta clipmenu.sh fix-ethernet-autoconnect tiffany-calendar otter-apps otter-exec otter-launcher otter-new-note otter-tools otter-install-assets otter-run polybar-temperature sys-update syshealth tiffany-reload tiffany-reload-polybar weekly-clean)
+    LOCAL_SCRIPTS=(desktop-theme wireguard-menu tiffany-picker yazi-file-action audio-preset portable-status tiffany-weather wispr-context wispr-lock workstation-update tiffany-translator lazyssh lazyssh-install translate desktop-app study tiffany-calculator cheat-data workstation-tools workstation-files fan-toggle wallpaper-rotate workstation-away idle-screen-lock imhex proton-quota workstation-status workstation-backup wispr-flow wispr-a11y-guard proton-drive proton-drive-install workstation-root-audit deck-system tiffany-theme verify-kernel-stack polybar-workspaces disable-middle-click awesome-session-start awesome-preview panel-action panel-data panel-switch panel-dashboard panel-autostart reverse-ghidra AyuGram cheat-fish cheat-sxhkd check-sleep-callback check-nvidia-sleep clean-meta clipmenu.sh fix-ethernet-autoconnect tiffany-calendar otter-apps otter-exec otter-launcher otter-new-note otter-tools otter-install-assets otter-run polybar-temperature sys-update syshealth tiffany-reload tiffany-reload-polybar weekly-clean)
     for s in "${LOCAL_SCRIPTS[@]}"; do
         if [ -f "$DOTFILES_DIR/scripts/local-bin/$s" ]; then
             link "scripts/local-bin/$s" "$HOME/.local/bin/$s"

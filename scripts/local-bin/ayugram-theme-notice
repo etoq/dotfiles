@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Keep ongoing calls and transfers intact unless restart is explicitly chosen.
+set -eu
+answer=$(timeout 45 notify-send -t 20000 -A 'restart=Перезапустить AyuGram' 'Тема AyuGram обновлена' 'Новая палитра загрузится при следующем запуске после привязки Arch.tdesktop-theme.') || exit 0
+[[ $answer == restart ]] || exit 0
+running() { pgrep -u "$UID" -x AyuGram >/dev/null; }
+running || exit 0
+"$HOME/.local/bin/AyuGram" -quit
+for i in {1..80}; do
+    running || exec "$HOME/.local/bin/AyuGram"
+    sleep 0.25
+done

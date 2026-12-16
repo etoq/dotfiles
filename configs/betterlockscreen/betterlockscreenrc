@@ -38,3 +38,23 @@ lockargs+=(
     --wrong-pos="ix:iy+60" --wrong-align=0
     --modif-pos="ix:iy+145" --modif-align=0
 )
+
+if [[ -f "$HOME/.config/desktop-theme/current/lock.png" ]]; then
+    solid_color=090909
+    bgcolor=090909ff
+    ringcolor=dededed0
+    insidecolor=09090980
+    ringvercolor=ffffffff
+    insidevercolor=171717cc
+    ringwrongcolor=949494ff
+    insidewrongcolor=090909cc
+    timecolor=f2f2f2ff
+    greetercolor=e0e0e0cc
+    layoutcolor=ddddddff
+    keyhlcolor=ffffffff
+    bshlcolor=999999ff
+    verifcolor=eeeeeeff
+    wrongcolor=ffffffff
+    modifcolor=ccccccff
+    lockargs+=(--date-color=e0e0e0cc)
+fi

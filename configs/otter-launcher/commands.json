@@ -1,4 +1,9 @@
 {
+  "wg": {
+      "command": "exec \"$HOME/.local/bin/wireguard-menu\"",
+      "url_encoded": false,
+      "raw_argument": false
+  },
   "lof": {
     "command": "exec /usr/bin/libreoffice",
     "url_encoded": false,
@@ -169,8 +174,18 @@
     "url_encoded": false,
     "raw_argument": false
   },
+  "ida": {
+    "command": "exec /usr/bin/ida64",
+    "url_encoded": false,
+    "raw_argument": false
+  },
   "ghi": {
     "command": "$HOME/.local/bin/reverse-ghidra",
+    "url_encoded": false,
+    "raw_argument": false
+  },
+  "atl": {
+    "command": "exec \"/home/eto/learning/linux-re/reference/target/release/linux-re-atlas\"",
     "url_encoded": false,
     "raw_argument": false
   },

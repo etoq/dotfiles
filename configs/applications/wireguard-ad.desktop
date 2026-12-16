@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=WireGuard · A/D
+Comment=Подключение к сохранённым профилям WireGuard
+Exec=wireguard-menu
+Icon=network-vpn
+Terminal=false
+Categories=Network;
+Keywords=VPN;WireGuard;A/D;

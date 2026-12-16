@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 export _JAVA_AWT_WM_NONREPARENTING=1
+if [[ -x "$HOME/.local/bin/desktop-theme" ]]; then
+    "$HOME/.local/bin/desktop-theme" sync-ghidra
+fi
 # FlatLaf scales controls/icons; Ghidra's custom code fonts are set in the theme.
 # Keep Java's device scale at 1 to avoid multiplying the two scale factors.
 export GHIDRA_GUI_JAVA_OPTIONS="${GHIDRA_GUI_JAVA_OPTIONS:-} -Dsun.java2d.uiScale=1 -Dflatlaf.uiScale=1"

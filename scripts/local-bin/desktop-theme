@@ -1,0 +1,303 @@
+#!/usr/bin/env python3
+"""Switch application chrome between Black Tiffany and Black Silver."""
+import argparse
+import fcntl
+import json
+import os
+import re
+from pathlib import Path
+import subprocess
+import tempfile
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', HOME / '.config'))
+REPO = Path(__file__).resolve().parents[2]
+PALETTES = REPO / 'configs/desktop-theme'
+CURRENT = CONFIG / 'desktop-theme/current'
+MODES = ('tiffany', 'mono')
+STATE = Path(os.environ.get('XDG_STATE_HOME', HOME / '.local/state')) / 'desktop-theme'
+SNAPSHOT = STATE / 'tiffany.json'
+CHROME_FILES = (
+    'configs/awesome/cheatsheets.lua', 'configs/warpd/config',
+    'configs/fish/config.fish', 'configs/nvim/lua/plugins/lualine.lua',
+    'configs/otter-launcher/commands.json', 'configs/zathura/zathurarc',
+    'configs/lsd/colors.yaml', 'configs/flameshot/flameshot.ini',
+    'scripts/local-bin/tiffany-picker', 'scripts/local-bin/tiffany-translator',
+    'scripts/local-bin/otter-tools', 'scripts/local-bin/otter-apps',
+    'scripts/local-bin/cheat-fish', 'scripts/local-bin/cheat-sxhkd',
+    'scripts/local-bin/clipmenu.sh', 'scripts/local-bin/polybar-temperature',
+    'scripts/bin/wifimenu',
+    'configs/awesome/theme.lua', 'configs/awesome/rc.lua',
+    'configs/polybar/config.ini', 'configs/panel-lab/dashboard.css',
+    'configs/dunst/dunstrc', 'configs/gtk-3.0/gtk.css', 'configs/gtk-4.0/gtk.css',
+    'configs/gtk-3.0/settings.ini', 'configs/gtk-4.0/settings.ini',
+    'configs/xsettingsd/xsettingsd.conf',
+    'configs/otter-launcher/config.toml', 'configs/rofi/config.rasi',
+    'configs/rofi/tiffany.rasi', 'scripts/local-bin/tiffany-calculator',
+    'scripts/local-bin/tiffany-calendar', 'scripts/local-bin/tiffany-weather',
+    'scripts/local-bin/panel-data', 'scripts/local-bin/polybar-workspaces',
+    'configs/Xresources', 'configs/fish/tiffany.fish',
+    'configs/nvim/colors/black-tiffany.lua', 'configs/yazi/theme.toml',
+    'configs/btop/themes/black-tiffany.theme',
+    'configs/rofi/dracula.rasi', 'configs/rofi/catppuccin.rasi',
+)
+COLORS = {
+    '080d10': '090909', '101b20': '171717', '183039': '353535',
+    '21414b': '404040', '0abab5': 'e6e6e6', '4dddd5': 'ffffff',
+    'a3f0e7': 'f2f2f2', 'c5d6d8': 'e0e0e0', '7e999f': 'aaaaaa',
+}
+
+
+def monochrome(text, *, fish=False):
+    def replace(match):
+        alpha, rgb = match.groups()
+        rgb = rgb.lower()
+        gray = COLORS.get(rgb)
+        if gray is None:
+            red, green, blue = (int(rgb[i:i+2], 16) for i in (0, 2, 4))
+            gray = f'{round(.2126 * red + .7152 * green + .0722 * blue):02x}' * 3
+        return ('#' if match[0].startswith('#') else '') + (alpha or '') + gray
+    text = re.sub(r'#([0-9a-fA-F]{2})?([0-9a-fA-F]{6})(?![0-9a-fA-F])', replace, text)
+    def ansi(match):
+        rgb = ''.join(f'{int(value):02x}' for value in match[2].split(';'))
+        gray = COLORS.get(rgb, f'{round(sum(bytes.fromhex(rgb)) / 3):02x}' * 3)
+        return match[1] + ';'.join(str(value) for value in bytes.fromhex(gray)) + 'm'
+    text = re.sub(r'([34]8;2;)(\d{1,3};\d{1,3};\d{1,3})m', ansi, text)
+    if fish:
+        text = re.sub(r'(?<![\w#])()([0-9a-fA-F]{6})(?![\w])', replace, text)
+    return text.replace('gtk-theme-name=Black-Tiffany', 'gtk-theme-name=Adwaita-dark').replace(
+        'Net/ThemeName "Black-Tiffany"', 'Net/ThemeName "Adwaita-dark"')
+
+
+def write_atomic(path, text):
+    with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+        temp = Path(directory) / path.name
+        temp.write_text(text)
+        temp.chmod(path.stat().st_mode & 0o777 if path.exists() else 0o600)
+        temp.replace(path)
+
+
+def restore_text(path, before, after):
+    current = path.read_text()
+    if current == after:
+        return before
+    if current == before:
+        return current
+    with tempfile.TemporaryDirectory() as directory:
+        originals = [Path(directory) / label for label in ('current', 'mono', 'tiffany')]
+        for temporary, text in zip(originals, (current, after, before), strict=True):
+            temporary.write_text(text)
+        merged = subprocess.run(['git', 'merge-file', '-p', *originals],
+                                text=True, capture_output=True, check=False)
+    if merged.returncode:
+        raise SystemExit(f'Конфликт с ручной правкой {path}. Исходные цвета сохранены в {SNAPSHOT}.')
+    return merged.stdout
+
+
+def switch_chrome(mode):
+    if mode == 'mono':
+        snapshot = {}
+        for relative in CHROME_FILES:
+            path = REPO / relative
+            if path.is_file():
+                before = path.read_text()
+                after = monochrome(before, fish=relative.endswith('/tiffany.fish'))
+                if relative == 'configs/flameshot/flameshot.ini':
+                    for line in before.splitlines():
+                        if line.startswith('drawColor='):
+                            after = after.replace(monochrome(line), line)
+                if relative == 'scripts/local-bin/tiffany-calculator':
+                    after = after.replace('Калькулятор · Black Tiffany', 'Калькулятор · Black Silver')
+                if relative == 'configs/fish/tiffany.fish':
+                    after += (PALETTES / 'mono/syntax.fish').read_text()
+                if relative == 'configs/nvim/colors/black-tiffany.lua':
+                    after += (PALETTES / 'mono/syntax.lua').read_text()
+                if before != after:
+                    snapshot[relative] = (before, after)
+        write_atomic(SNAPSHOT, json.dumps(snapshot, ensure_ascii=False))
+        edits = {REPO / relative: after for relative, (_, after) in snapshot.items()}
+    elif SNAPSHOT.exists():
+        snapshot = json.loads(SNAPSHOT.read_text())
+        edits = {REPO / relative: restore_text(REPO / relative, before, after)
+                 for relative, (before, after) in snapshot.items()}
+    else:
+        edits = {}
+    applied = {}
+    try:
+        for path, content in edits.items():
+            applied[path] = path.read_text()
+            write_atomic(path, content)
+        select(mode)
+    except OSError:
+        for path, content in reversed(applied.items()):
+            write_atomic(path, content)
+        raise
+    if mode == 'tiffany':
+        SNAPSHOT.unlink(missing_ok=True)
+
+
+
+def current_mode():
+    if not CURRENT.is_symlink():
+        if CURRENT.exists():
+            raise SystemExit(f'Ожидалась ссылка: {CURRENT}')
+        return 'tiffany'
+    mode = CURRENT.readlink().name
+    if mode not in MODES:
+        raise SystemExit(f'Неизвестная тема: {mode}')
+    return mode
+
+
+def select(mode):
+    CURRENT.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=CURRENT.parent) as directory:
+        link = Path(directory) / 'current'
+        link.symlink_to(PALETTES / mode, target_is_directory=True)
+        link.replace(CURRENT)
+
+
+
+def sync_ayugram(mode):
+    """Keep a stable local path for AyuGram's startup theme reload."""
+    root = REPO / 'themes/AyuGram'
+    variants = {key: (root / f'Black-{name}.tdesktop-theme').read_bytes()
+                for key, name in [('mono', 'Silver'), ('tiffany', 'Tiffany')]}
+    target = HOME / 'Documents/Arch.tdesktop-theme'
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.is_symlink() or (target.exists() and target.read_bytes() not in variants.values()):
+        print(f'AyuGram: сторонний файл оставлен без изменений: {target}')
+        return
+    if target.exists() and target.read_bytes() == variants[mode]:
+        return
+    with tempfile.TemporaryDirectory(dir=target.parent) as directory:
+        tmp = Path(directory) / target.name
+        tmp.write_bytes(variants[mode])
+        tmp.replace(target)
+    if subprocess.run(['pgrep', '-u', str(os.getuid()), '-x', 'AyuGram'],
+                      stdout=subprocess.DEVNULL).returncode == 0:
+        subprocess.Popen([str(REPO / 'scripts/local-bin/ayugram-theme-notice')],
+                         start_new_session=True, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+
+
+def sync_ghidra(mode):
+    running = subprocess.run(
+        ['pgrep', '-f', r'(^|\s)ghidra\.GhidraRun(\s|$)'],
+        stdout=subprocess.DEVNULL, check=False)
+    if running.returncode == 0:
+        print('Палитра Ghidra применится при следующем запуске через reverse-ghidra.')
+        return
+    for preferences in (CONFIG / 'ghidra').glob('ghidra_*/preferences'):
+        themes = preferences.parent / 'themes'
+        if not (themes / 'BlackTiffany.theme').is_file():
+            continue
+        monochrome = themes / 'Monochrome.theme'
+        if not monochrome.exists() and not monochrome.is_symlink():
+            monochrome.symlink_to(REPO / 'themes/Ghidra/Monochrome.theme')
+        name = 'Monochrome' if mode == 'mono' else 'BlackTiffany'
+        original = preferences.read_bytes()
+        lines = original.splitlines(keepends=True)
+        for index, line in enumerate(lines):
+            if not line.startswith(b'Theme='):
+                continue
+            path = str(themes / (name + '.theme')).replace('\\', '\\\\')
+            ending = line[len(line.rstrip(b'\r\n')):]
+            lines[index] = ('Theme=File\\:{}'.format(path)).encode() + ending
+            break
+        else:
+            lines.append(('Theme=File\\:{}\n'.format(themes / (name + '.theme'))).encode())
+            if len(lines) > 1 and not lines[-2].endswith(b'\n'):
+                lines[-2] += b'\n'
+        updated = b''.join(lines)
+        if updated != original:
+            with tempfile.NamedTemporaryFile(dir=preferences.parent, delete=False) as stream:
+                stream.write(updated)
+                temporary = Path(stream.name)
+            try:
+                temporary.chmod(preferences.stat().st_mode & 0o777)
+                temporary.replace(preferences)
+            finally:
+                temporary.unlink(missing_ok=True)
+
+
+def sync_obsidian(mode):
+    registry = CONFIG / 'obsidian/obsidian.json'
+    if not registry.is_file():
+        return
+    state = STATE / 'obsidian.json'
+    saved = json.loads(state.read_text()) if state.exists() else {}
+    silver = {'theme': 'obsidian', 'cssTheme': 'Black Silver', 'accentColor': '#dedede'}
+    for vault in json.loads(registry.read_text()).get('vaults', {}).values():
+        folder = Path(vault['path']) / '.obsidian'
+        if not folder.is_dir():
+            continue
+        appearance = folder / 'appearance.json'
+        key = str(appearance)
+        settings = json.loads(appearance.read_text()) if appearance.exists() else {}
+        if mode == 'mono':
+            theme = folder / 'themes/Black Silver'
+            theme.mkdir(parents=True, exist_ok=True)
+            manifest = {'name': 'Black Silver', 'version': '1.0.0',
+                        'minAppVersion': '1.0.0', 'author': 'eto'}
+            write_atomic(theme / 'manifest.json', json.dumps(manifest, indent=2))
+            write_atomic(theme / 'theme.css', (PALETTES / 'mono/obsidian.css').read_text())
+            if key not in saved:
+                saved[key] = {k: settings[k] for k in silver if k in settings}
+                write_atomic(state, json.dumps(saved, indent=2))
+            settings.update(silver)
+        elif key in saved:
+            for field, value in silver.items():
+                if settings.get(field) == value:
+                    settings.pop(field)
+                    if field in saved[key]:
+                        settings[field] = saved[key][field]
+        else:
+            continue
+        write_atomic(appearance, json.dumps(settings, ensure_ascii=False, indent=2))
+        if mode == 'tiffany':
+            del saved[key]
+            write_atomic(state, json.dumps(saved, indent=2))
+
+
+def reload_windows(mode):
+    subprocess.run([str(REPO / 'scripts/local-bin/tiffany-reload'),
+                    '--refresh-only', mode], check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=(*MODES, 'black-silver', 'toggle', 'status', 'init', 'sync-ghidra'))
+    action = parser.parse_args().action
+    if action == 'black-silver':
+        action = 'mono'
+    mode = current_mode()
+    if action == 'status':
+        print(mode)
+        return
+    if action == 'init':
+        select(mode)
+        sync_ayugram(mode)
+        return
+    if action == 'sync-ghidra':
+        sync_ghidra(mode)
+        return
+    STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (STATE / 'switch.lock').open('a') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        previous = current_mode()
+        mode = ('mono' if previous == 'tiffany' else 'tiffany') if action == 'toggle' else action
+        if mode != previous or (mode == 'tiffany' and SNAPSHOT.exists()):
+            switch_chrome(mode)
+        sync_ayugram(mode)
+        sync_obsidian(mode)
+        sync_ghidra(mode)
+    reload_windows(mode)
+    wallpaper = subprocess.run([str(REPO / 'scripts/local-bin/wallpaper-rotate'), '--restore'],
+                               check=False)
+    if wallpaper.returncode:
+        raise SystemExit('Палитра применена, но обои не удалось обновить.')
+    print(mode)
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+show_error() {
+    rofi -e "$1"
+    exit 1
+}
+
+if ! connections=$(nmcli --terse --fields UUID,TYPE connection show); then
+    show_error 'Не удалось прочитать профили NetworkManager.'
+fi
+if ! active=$(nmcli --get-values UUID connection show --active); then
+    show_error 'Не удалось проверить активные подключения.'
+fi
+
+profiles=()
+rows=()
+while IFS=: read -r uuid type; do
+    [[ $type == wireguard ]] || continue
+    if ! name=$(nmcli --escape no --get-values connection.id connection show uuid "$uuid"); then
+        show_error 'Список профилей изменился. Открой меню ещё раз.'
+    fi
+    label='Подключить'
+    if grep -Fxq -- "$uuid" <<< "$active"; then
+        label='Отключить'
+    fi
+    profiles+=("$uuid")
+    rows+=("$label · ${name//$'\n'/ }")
+done <<< "$connections"
+
+if ! selected=$(printf '%s\n' "${rows[@]}" 'Управление профилями…' |
+    rofi -dmenu -i -no-custom -format i -p 'WireGuard'); then
+    exit 0
+fi
+[[ $selected =~ ^[0-9]+$ ]] || exit 1
+if (( selected == ${#profiles[@]} )); then
+    exec nm-connection-editor
+fi
+(( selected < ${#profiles[@]} )) || exit 1
+uuid=${profiles[selected]}
+
+if ! active=$(nmcli --get-values UUID connection show --active); then
+    show_error 'Не удалось проверить активные подключения.'
+fi
+operation=up
+if grep -Fxq -- "$uuid" <<< "$active"; then
+    operation=down
+fi
+if ! result=$(nmcli --wait 20 connection "$operation" uuid "$uuid" 2>&1); then
+    show_error "$result"
+fi
+notify-send 'WireGuard' "$result"

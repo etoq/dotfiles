@@ -5,6 +5,9 @@ from pathlib import Path
 runtime=Path(os.environ.get('PANEL_LAB_RUNTIME',str(Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))/'panel-lab-awesome')))
 runtime.mkdir(parents=True,exist_ok=True)
 monitor=os.environ.get('MONITOR','')
+config=Path(os.environ.get('XDG_CONFIG_HOME',Path.home()/'.config'))
+theme=config/'desktop-theme/current'
+silver=theme.is_symlink() and theme.readlink().name=='mono'
 if not re.fullmatch(r'[A-Za-z0-9_.-]*',monitor):raise SystemExit('Invalid monitor')
 def render():
  try:data=json.loads((runtime/'workspaces.json').read_text())
@@ -18,6 +21,9 @@ def render():
   code=f'tiffany.view_tag({ident},"{monitor}")'
   command='awesome-client '+shlex.quote(code)+' >/dev/null'
   start='%{+u}' if t['active'] else '';end='%{-u}' if t['active'] else ''
+  if silver and t['active']:
+   start='%{B#353535}'
+   end='%{B-}'
   labels.append('%{A1:'+command+':}%{F'+color+'}%{u#0ABAB5}'+start+' '+label+' '+end+'%{F-}%{A}')
  text=''.join(labels)
  for button,step in [(4,'viewprev'),(5,'viewnext')]:
