@@ -86,7 +86,7 @@
 
 После правок конфигурации: git diff --check; для Awesome — awesome -k. git status должен показывать осмысленные пользовательские правки. Ничего автоматически не публикуется и не отправляется в Git remote.
 
-Защита очереди Wispr Flow: `~/.local/bin/wispr-a11y-guard` и `~/.config/systemd/user/wispr-a11y-guard.{service,timer}`; источники в scripts/local-bin и configs/systemd/user. Проверяет только счётчики AT-SPI; см. docs/KEEPASSXC.md.
+Защита очереди Wispr Flow: `~/.local/bin/wispr-a11y-guard` и `~/.config/systemd/user/wispr-a11y-guard.{service,timer}`; источники в scripts/local-bin и configs/systemd/user. Проверяет счётчики AT-SPI и состояние процессов. Пороги перезапуска описаны в [KEEPASSXC.md](KEEPASSXC.md).
 
 
 ## Сверка и установщик
