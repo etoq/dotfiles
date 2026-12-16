@@ -25,7 +25,12 @@
     "**/node_modules",
     "**/.venv",
     "**/.cache",
-    "dotfiles/.git"
+    "dotfiles/.git",
+    "dotfiles/Images",
+    "dotfiles/.learning-private",
+    "Projects/*/.next/cache",
+    "Projects/workstation/outputs",
+    "Projects/workstation/.git"
   ],
   "schedule": null,
   "note": "Add the private .kdbx path to sources and keepass_sources locally. Timers require enabled=true; retention requires retention.enabled=true. Never commit vaults or authentication data.",
@@ -34,7 +39,7 @@
   "storage": {
     "budget_bytes": 2000000000,
     "reserve_bytes": 100000000,
-    "max_archive_bytes": 900000000
+    "max_archive_bytes": 945000000
   },
   "retention": {
     "enabled": false,

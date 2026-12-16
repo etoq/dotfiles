@@ -189,6 +189,18 @@ class BackupTests(unittest.TestCase):
             self.assertEqual(database.execute('SELECT value FROM activity').fetchone()[0], 'committed in WAL')
         self.assertTrue(result['restore_verified'])
 
+    def test_no_prune_skips_retention_before_and_after_backup(self):
+        first = self.run_backup(1)
+        second = self.run_backup(2, '--run-once', '--no-prune')
+        self.assertTrue(second['restore_verified'])
+        self.assertEqual(set(self.cloud.nodes), {first['run_id'], second['run_id']})
+        # Two full versions now exist, so pruning at startup would delete one.
+        third = self.run_backup(3, '--scheduled', 'full', '--no-prune')
+        self.assertTrue(third['restore_verified'])
+        self.assertEqual(third['retired_versions'], [])
+        self.assertEqual(self.cloud.deleted, [])
+        self.assertEqual(set(self.cloud.nodes), {r['run_id'] for r in (first, second, third)})
+
     def test_verified_replacement_only_retires_own_old_folder(self):
         first = self.run_backup(1)
         latest = self.run_backup(2)
