@@ -76,8 +76,15 @@ class CleanupTests(unittest.TestCase):
              patch.object(clean, 'trash_roots', return_value=[]), \
              patch.object(clean, 'busy_packages', return_value=False), patch.object(clean, 'run', side_effect=fake_run), \
              patch.object(clean.os, 'geteuid', return_value=1000), patch('sys.argv', ['weekly-clean','--apply']), \
+             patch('sys.stdin.isatty', return_value=True), patch('builtins.input', return_value='y'), \
+             patch.object(clean.sp, 'run', return_value=subprocess.CompletedProcess([], 0, stdout='', stderr='')) as preview, \
              contextlib.redirect_stdout(io.StringIO()):
-            code = clean.main()
+            previous = os.umask(0o077)
+            try:
+                code = clean.main()
+            finally:
+                os.umask(previous)
+            self.assertEqual(preview.call_args_list[0].args[0][-1], '--dry-run')
         return code, commands
 
     def trash_entry(self, name, days=40, folder=False):

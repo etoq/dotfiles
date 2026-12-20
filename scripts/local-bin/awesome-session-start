@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Idempotent user services for Awesome; no WM replacement or power operations."""
-import os,subprocess as sp
+import os,shutil,subprocess as sp
 from pathlib import Path
 H=Path.home();display=os.environ.get('DISPLAY',':0')
 os.environ['QT_QPA_PLATFORMTHEME']='gtk3'
@@ -20,6 +20,9 @@ for pid,name,args in existing:
   except ProcessLookupError:pass
 state=H/'.local/state/panel-lab/awesome';state.mkdir(parents=True,exist_ok=True)
 def once(name,args):
+ if not shutil.which(str(args[0])):
+  with (state/'session.log').open('a') as log:print('Missing startup program:',name,file=log)
+  return
  if name in ('easyeffects','wispr-flow') and sp.run(['pgrep','-u',str(os.getuid()),'-x',name],stdout=sp.DEVNULL).returncode==0:return
  if any(comm==name or any(os.fsencode(name)==a.rsplit(b'/',1)[-1] for a in argv[:2]) for _,comm,argv in existing):return
  with (state/'session.log').open('ab') as f:sp.Popen([str(a) for a in args],stdin=sp.DEVNULL,stdout=f,stderr=f,start_new_session=True)
@@ -41,9 +44,18 @@ once('dunst',['dunst'])
 if (Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))/'study-quiet').exists():
  call([H/'.local/bin/arch-actions','refresh-focus'])
 once('xsettingsd',['xsettingsd'])
-call([H/'.local/bin/desktop-app','ensure-service','throne'])
+if os.access('/usr/bin/throne',os.X_OK):call([H/'.local/bin/desktop-app','ensure-service','throne'])
 call([H/'.local/bin/desktop-app','ensure-service','udiskie'])
-once('picom',['picom','--config',H/'.config/picom/picom.conf'])
+# GLX may leave windows stale under software rendering in a VM.
+picom=['picom','--config',H/'.config/picom/picom.conf']
+try:
+ if sp.run(['systemd-detect-virt','--vm','--quiet'],timeout=2).returncode==0:
+  renderer=sp.run(['glxinfo','-B'],text=True,capture_output=True,timeout=4).stdout.lower()
+  if any(x in renderer for x in ('llvmpipe','softpipe','swrast','software rasterizer')):
+   picom.extend(['--backend','xrender','--blur-method','none','--no-use-damage'])
+except (OSError,sp.TimeoutExpired):
+ pass
+once('picom',picom)
 if not (Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))/'clip-paused').exists():once('greenclip',['greenclip','daemon'])
 once('flameshot',['flameshot'])
 warpd=H/'.local/bin/warpd'
@@ -55,9 +67,9 @@ once('battery-alert',[H/'bin/battery-alert'])
 call([H/'.local/bin/wispr-lock','after'])
 # One supervised audio service; keep an existing dictation session.
 call([H/'.local/bin/desktop-app','ensure-service','easyeffects'])
-call([H/'.local/bin/desktop-app','ensure-service','wispr-flow'])
+if os.access('/usr/bin/wispr-flow',os.X_OK):call([H/'.local/bin/desktop-app','ensure-service','wispr-flow'])
 
 # LocalSend stays in the tray until Win+S is pressed.
 once('localsend',['/usr/bin/localsend','--hidden'])
 
-call(['systemctl','--user','start','wispr-a11y-guard.timer'])
+if os.access('/usr/bin/wispr-flow',os.X_OK):call(['systemctl','--user','start','wispr-a11y-guard.timer'])

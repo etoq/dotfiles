@@ -11,7 +11,7 @@ set -e
 
 # ── Цвета ──────────────────────────────────────────────────────────
 R='\033[0m'; BOLD='\033[1m'
-PUR='\033[38;2;10;186;181m'; PNK='\033[38;2;77;221;213m'
+PUR='\033[38;2;10;186;181m'
 CYN='\033[38;2;77;221;213m'; GRN='\033[38;2;80;250;123m'
 YLW='\033[38;2;241;250;140m'; RED='\033[38;2;255;85;85m'
 DIM='\033[38;2;126;153;159m'
@@ -32,7 +32,13 @@ fi
 if [[ ${1:-} == --check ]]; then
     exec python "$DOTFILES_DIR/scripts/maintenance/audit-dotfiles.py"
 fi
-[[ $# == 0 ]] || { echo 'Usage: install.sh [--check | --learning [--apply] [--data-backup FILE]]'; exit 2; }
+aur_cache=
+if [[ ${1:-} == --aur-cache && $# == 2 ]]; then
+    aur_cache=$(realpath -e -- "$2")
+    [[ -d $aur_cache && -f $aur_cache/SHA256SUMS ]] || { err "Нет каталога с SHA256SUMS"; exit 2; }
+    shift 2
+fi
+[[ $# == 0 ]] || { echo 'Usage: install.sh [--check | --aur-cache DIR | --learning [--apply] [--data-backup FILE]]'; exit 2; }
 
 # ── Баннер ─────────────────────────────────────────────────────────
 clear
@@ -66,12 +72,13 @@ ok "Arch Linux обнаружен"
 
 # ── Меню установки ─────────────────────────────────────────────────
 step "ЧТО УСТАНОВИТЬ"
-echo -e "  ${PUR}1${R}) Полная установка (пакеты + конфиги + сервисы)"
+echo -e "  ${PUR}1${R}) Восстановить исходный ThinkPad P50 (только прежний раздел)"
 echo -e "  ${CYN}2${R}) Только конфиги (симлинки)"
 echo -e "  ${GRN}3${R}) Только пакеты"
 echo -e "  ${YLW}4${R}) Только скрипты (~/.local/bin и ~/bin)"
-echo -e "  ${DIM}5${R}) Выход\n"
-read -rp "  Выбор [1-5]: " CHOICE
+echo -e "  ${DIM}5${R}) Выход"
+echo -e "  ${CYN}6${R}) Новый диск или ВМ — рабочий стол Awesome без настроек загрузчика P50"
+read -rp "  Выбор [1-6]: " CHOICE
 
 case "$CHOICE" in
     1) DO_PKGS=1; DO_CONFIGS=1; DO_SCRIPTS=1; DO_SERVICES=1 ;;
@@ -79,11 +86,23 @@ case "$CHOICE" in
     3) DO_PKGS=1; DO_CONFIGS=0; DO_SCRIPTS=0; DO_SERVICES=0 ;;
     4) DO_PKGS=0; DO_CONFIGS=0; DO_SCRIPTS=1; DO_SERVICES=0 ;;
     5) exit 0 ;;
+    6) DO_PKGS=1; DO_CONFIGS=1; DO_SCRIPTS=1; DO_SERVICES=0 ;;
     *) err "Неверный выбор"; exit 1 ;;
 esac
 
 # ── Авторизация sudo ───────────────────────────────────────────────
+if [[ $DO_SERVICES == 1 ]]; then
+    bash "$DOTFILES_DIR/restore-system.sh" --check || {
+        err "Для нового диска или ВМ выбери пункт 6. Текущие fstab, EFI и загрузчик сохранятся."
+        exit 1
+    }
+    pacman -Q nvidia-580xx-utils nvidia-580xx-dkms >/dev/null || {
+        err "Сначала восстанови драйвер по docs/NVIDIA-RECOVERY.md"; exit 1
+    }
+fi
 sudo_keepalive=
+failures=()
+failed() { failures+=("$1"); warn "Не установлено: $1"; }
 cleanup() { if [[ -n "$sudo_keepalive" ]]; then kill "$sudo_keepalive" 2>/dev/null || true; fi; }
 trap cleanup EXIT
 if [[ "$DO_PKGS" == 1 || "$DO_SERVICES" == 1 ]]; then
@@ -139,23 +158,24 @@ if [ "$DO_PKGS" = "1" ]; then
     # RE/malware workstation: use official Arch + reviewed AUR packages.
     # Existing third-party repositories are preserved; none is added automatically.
     info "Профиль: reverse engineering / malware analysis"
-    sudo pacman -Syu --noconfirm
-
-    step "УСТАНОВКА YAY (AUR helper)"
-    if ! command -v yay &>/dev/null; then
-        info "Устанавливаю yay..."
-        sudo pacman -S --needed git base-devel --noconfirm
-        rm -rf /tmp/yay-install # Очистка перед загрузкой
-        git clone https://aur.archlinux.org/yay.git /tmp/yay-install
-        cd /tmp/yay-install && makepkg -si --noconfirm
-        cd "$DOTFILES_DIR"
-        ok "yay установлен"
-    else
-        ok "yay уже установлен"
+    if ! pacman-conf --repo-list | grep -qx multilib; then
+        ask "Для lib32-vulkan-intel нужен multilib. Включить стандартную секцию с резервной копией?" || {
+            err "Включи multilib в /etc/pacman.conf и повтори установку"; exit 1
+        }
+        sudo bash "$DOTFILES_DIR/scripts/maintenance/enable-multilib.sh"
     fi
+    if pacman -Q nvidia-580xx-utils &>/dev/null && ! pacman-conf IgnorePkg | grep -qx xorg-server; then
+        err "Проверь совместимость NVIDIA 580 и Xorg и закрепление пакетов по docs/NVIDIA-RECOVERY.md"
+        exit 1
+    fi
+    sudo pacman -Syu --noconfirm
 
     step "ПАКЕТЫ PACMAN"
     PACMAN_PKGS=(
+        acl sddm keyd firefox discord go xorg-setxkbmap xorg-xauth xorg-xinput xorg-xprop xorg-xrdb xorg-xset xorg-xwininfo
+        gammastep papirus-icon-theme woff2-font-awesome polkit-gnome gnome-keyring dex wireguard-tools
+        iwd openconnect gthumb xdg-utils libxrender libxcursor libxtst libxi libxinerama libxft
+        lua53-lgi python-cairo rofi-calc rofi-emoji btrfs-assistant impala termdown gvfs-mtp alsa-utils
         base base-devel git curl wget sudo nano vim rust nodejs npm python
         man-db man-pages linux linux-headers linux-lts linux-lts-headers
         linux-firmware intel-ucode grub efibootmgr grub-btrfs
@@ -166,7 +186,7 @@ if [ "$DO_PKGS" = "1" ]; then
         kitty fish zoxide fzf bat lsd fd duf
         ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-fira-code ttf-iosevka-nerd ttf-dejavu
         noto-fonts noto-fonts-cjk noto-fonts-emoji terminus-font
-        nvidia-prime vulkan-intel lib32-vulkan-intel mesa-utils
+        vulkan-intel lib32-vulkan-intel mesa-utils
         pipewire-alsa pipewire-jack pipewire-pulse wireplumber pamixer pavucontrol pulsemixer easyeffects python-gobject python-yaml
         networkmanager network-manager-applet networkmanager-openvpn openvpn bluez bluez-utils bolt udiskie
         dnsmasq openresolv
@@ -177,80 +197,20 @@ if [ "$DO_PKGS" = "1" ]; then
         radare2 gdb pwndbg binwalk foremost volatility3
         python-pefile python-capstone python-unicorn python-pycryptodome
         strace ltrace elfutils file binutils ripgrep hexyl python-pwntools bpftrace
-        neovim python-pip python-pipx python-pynvim git lazygit tmux shellcheck jq clang gdb luarocks
-        keepassxc obsidian rofi libqalculate tesseract vim
-        qbittorrent mpv libreoffice-fresh zathura zathura-pdf-mupdf
-        calcurse veracrypt mat2 bleachbit
+        neovim python-pip python-pipx python-pynvim lazygit tmux shellcheck jq clang luarocks
+        keepassxc obsidian rofi libqalculate tesseract
+        mpv libreoffice-fresh zathura zathura-pdf-mupdf
+        calcurse veracrypt mat2
         yazi ffmpegthumbnailer poppler unzip zip wimlib 7zip imagemagick gparted gnome-disk-utility
         xclip xsel gpick chafa yt-dlp tldr tree perl-image-exiftool
         pacman-contrib kernel-modules-hook zram-generator
     )
 
+    # nvidia-prime pulls a driver on a clean VM. Never select a driver branch here.
+    if pacman -Q nvidia-580xx-utils &>/dev/null; then PACMAN_PKGS+=(nvidia-prime); fi
     info "Устанавливаю pacman пакеты..."
-        sudo pacman -S --needed --noconfirm "${PACMAN_PKGS[@]}" || { err "ОШИБКА: Пакеты не найдены! Установка прервана."; exit 1; }
+    sudo pacman -S --needed --noconfirm "${PACMAN_PKGS[@]}" || { err "Сбой pacman. См. причину выше."; exit 1; }
     ok "Pacman пакеты установлены"
-
-    # Keep the existing working Ghidra development build on this machine.
-    if [[ ! -x "$HOME/Tools/ghidra_12.2_PUBLIC/ghidraRun" && ! -x "$HOME/Tools/ghidra/build/dist/ghidra_12.2_DEV/ghidraRun" ]] && ! command -v ghidra >/dev/null; then
-        sudo pacman -S --needed --noconfirm ghidra
-    fi
-
-    step "ПАКЕТЫ AUR"
-    AUR_PKGS=(
-        thinkfan
-        bluetuith impala rmtrash ptpython hyx snapper-rollback btrfs-assistant
-        papirus-icon-theme ttf-material-symbols-variable-git ttf-symbola
-        i3lock-color rofi-greenclip apparmor.d-git
-        ayugram-desktop-bin otter-launcher termdown light
-        woff2-font-awesome betterlockscreen
-        cutter-bin detect-it-easy-bin capa-bin
-    )
-
-    python "$DOTFILES_DIR/scripts/maintenance/install-desktop-assets.py" --apply
-
-    info "Драйвер NVIDIA сохраняется установленный. Переход ветки — отдельной проверенной процедурой."
-
-    info "Устанавливаю AUR пакеты..."
-    for pkg in "${AUR_PKGS[@]}"; do
-        if ! pacman -Q "$pkg" &>/dev/null; then
-            yay -S --needed --noconfirm "$pkg" && ok "$pkg" || warn "Ошибка при установке: $pkg"
-        else
-            ok "$pkg (уже установлен)"
-        fi
-    done
-
-    # Optional CTF toolkit; never add a third-party repository automatically.
-    if ask "Добавить инструменты CTF (сканеры, Burp, Metasploit и другие)?"; then
-        CTF_AVAILABLE=()
-        while IFS= read -r pkg; do
-            if pacman -Si "$pkg" >/dev/null 2>&1; then
-                CTF_AVAILABLE+=("$pkg")
-            else
-                warn "CTF: $pkg отсутствует в подключённых репозиториях; пропускаю"
-            fi
-        done < "$DOTFILES_DIR/docs/packages-ctf.txt"
-        if (( ${#CTF_AVAILABLE[@]} )); then
-            sudo pacman -S --needed --noconfirm "${CTF_AVAILABLE[@]}"
-        fi
-    fi
-
-    step "УСТАНОВКА ДОПОЛНИТЕЛЬНЫХ УТИЛИТ"
-
-    # Установка Rednotes
-    if ! command -v rednotes &>/dev/null; then
-        info "Устанавливаю rednotes..."
-        mkdir -p /tmp/rednotes-install
-        git clone https://github.com/lilaf-sec/rednotes.git /tmp/rednotes-install
-        cd /tmp/rednotes-install
-        chmod +x rednotes
-        mkdir -p "$HOME/.local/bin"
-        cp rednotes "$HOME/.local/bin/"
-        cd "$DOTFILES_DIR"
-        rm -rf /tmp/rednotes-install
-        ok "rednotes установлен"
-    else
-        ok "rednotes уже установлен"
-    fi
 fi
 
 # ══════════════════════════════════════════════════════════════════
@@ -368,7 +328,8 @@ if [ "$DO_CONFIGS" = "1" ]; then
     mkdir -p "$HOME/Images"
     command -v xdg-user-dirs-update >/dev/null && xdg-user-dirs-update --set PICTURES "$HOME/Images"
     python "$DOTFILES_DIR/scripts/maintenance/apply-codex-theme.py"
-    ok "Все конфиги подключены"
+    python "$DOTFILES_DIR/scripts/maintenance/otter-aur.py" --prepare >/dev/null || failed otter-aur
+    ok "Конфиги подключены"
 fi
 
 # ══════════════════════════════════════════════════════════════════
@@ -394,17 +355,142 @@ if [ "$DO_SCRIPTS" = "1" ]; then
             chmod +x "$HOME/bin/$s"
         fi
     done
-    if [[ "$DO_PKGS" == 1 ]]; then
-        "$HOME/.local/bin/otter-install-assets" || warn "Ресурсы Otter: повтори otter-install-assets при доступном интернете"
+fi
+
+if [[ $CHOICE == 6 ]]; then
+    # Keep the installed kernel boot setup, local storage, network and existing display manager.
+    if [[ ! -e /etc/systemd/system/display-manager.service && ! -L /etc/systemd/system/display-manager.service ]]; then
+        sudo systemctl enable sddm.service
     fi
+    if [[ ! -e /usr/share/sddm/themes/black-tiffany && ! -L /usr/share/sddm/themes/black-tiffany ]]; then
+        sudo install -d /usr/share/sddm/themes
+        sudo cp -R --no-preserve=ownership "$DOTFILES_DIR/themes/sddm/black-tiffany" /usr/share/sddm/themes/
+        sudo chmod -R a+rX /usr/share/sddm/themes/black-tiffany
+    fi
+    if [[ ! -e /etc/sddm.conf && ! -L /etc/sddm.conf ]] && ! compgen -G '/etc/sddm.conf.d/*.conf' >/dev/null; then
+        sudo install -Dm644 "$DOTFILES_DIR/configs/etc/sddm.conf" /etc/sddm.conf.d/10-workstation.conf
+    fi
+    if [[ ! -e /etc/keyd/default.conf && ! -L /etc/keyd/default.conf ]]; then
+        sudo install -Dm644 "$DOTFILES_DIR/configs/etc/keyd/default.conf" /etc/keyd/default.conf
+        sudo systemctl enable keyd.service
+    fi
+    info "В SDDM выбери Awesome. Fstab, параметры EFI, NVIDIA и настройки сети сохранены."
+fi
+
+# Packages-only also includes user packages, but never changes the session.
+if [[ "$DO_PKGS" == 1 ]]; then
+    python "$DOTFILES_DIR/scripts/maintenance/install-desktop-assets.py" --apply || failed desktop-assets
+    # Keep the existing working Ghidra development build on this machine.
+    if [[ ! -x "$HOME/Tools/ghidra_12.2_PUBLIC/ghidraRun" && ! -x "$HOME/Tools/ghidra/build/dist/ghidra_12.2_DEV/ghidraRun" ]] && ! command -v ghidra >/dev/null; then
+        sudo pacman -S --needed --noconfirm ghidra || failed ghidra
+    fi
+    step "ПАКЕТЫ AUR"
+    AUR_PKGS=(
+        chatgpt-desktop throne thronectl-bin google-chrome localsend-bin wispr-flow-appimage
+        openai-codex-bin yandex-music incy-bin koreader-bin blue-recorder-git
+        thinkfan
+        bluetuith rmtrash ptpython hyx snapper-rollback
+        ttf-material-symbols-variable-git ttf-symbola
+        i3lock-color rofi-greenclip apparmor.d-git
+        ayugram-desktop-bin otter-launcher light
+        betterlockscreen
+        cutter-bin detect-it-easy-bin capa-bin
+    )
+    if [[ -n $aur_cache ]]; then
+        python "$DOTFILES_DIR/scripts/maintenance/install-aur-cache.py" "$aur_cache" "${AUR_PKGS[@]}" || {
+            err "Импорт локальных пакетов не завершён. Проверь архивы, подписи и зависимости."
+            exit 1
+        }
+    fi
+    # Do not alter package verification. A clean system can finish the desktop first.
+    missing_aur=()
+    for pkg in "${AUR_PKGS[@]}"; do
+        pacman -Q "$pkg" &>/dev/null || missing_aur+=("$pkg")
+    done
+    if (( ${#missing_aur[@]} == 0 )); then
+        ok "Все пакеты AUR уже установлены"
+    elif ask "Установить отсутствующие пакеты AUR через yay? Потребуется доверие к их PKGBUILD."; then
+        if ! command -v yay &>/dev/null; then
+            ( set -e
+              tmp=$(mktemp -d) || exit 1
+              trap 'rm -rf -- "$tmp"' EXIT
+              git clone --depth 1 https://aur.archlinux.org/yay.git "$tmp/yay" &&
+                cd "$tmp/yay" && makepkg -si --noconfirm
+            ) || failed yay
+        fi
+        info "Драйвер NVIDIA сохраняется установленный. Переход ветки — отдельной проверенной процедурой."
+        info "Устанавливаю AUR пакеты..."
+        for pkg in "${missing_aur[@]}"; do
+            if command -v yay &>/dev/null && yay -S --needed --noconfirm "$pkg" && pacman -Q "$pkg" &>/dev/null; then
+                ok "$pkg"
+            else
+                failed "$pkg"
+            fi
+        done
+    else
+        failures+=("${missing_aur[@]}")
+    fi
+    # Optional CTF toolkit; never add a third-party repository automatically.
+    if ask "Добавить инструменты CTF (сканеры, Burp, Metasploit и другие)?"; then
+        CTF_AVAILABLE=()
+        while IFS= read -r pkg; do
+            if pacman -Si "$pkg" >/dev/null 2>&1; then
+                CTF_AVAILABLE+=("$pkg")
+            else
+                warn "CTF: $pkg отсутствует в подключённых репозиториях; пропускаю"
+            fi
+        done < "$DOTFILES_DIR/docs/packages-ctf.txt"
+        if (( ${#CTF_AVAILABLE[@]} )); then
+            sudo pacman -S --needed --noconfirm "${CTF_AVAILABLE[@]}" || failed CTF
+        fi
+    fi
+    step "УСТАНОВКА ДОПОЛНИТЕЛЬНЫХ УТИЛИТ"
+    if ! command -v rednotes &>/dev/null && [[ ! -e "$HOME/.local/bin/rednotes" ]]; then
+        (
+            tmp=$(mktemp -d) || exit 1
+            trap 'rm -rf -- "$tmp"' EXIT
+            git clone --depth 1 https://github.com/lilaf-sec/rednotes.git "$tmp/src" &&
+                install -Dm755 "$tmp/src/rednotes" "$HOME/.local/bin/rednotes"
+        ) || failed rednotes
+    fi
+    if [[ ! -x "$HOME/.local/bin/warpd" ]]; then
+        (
+            tmp=$(mktemp -d) || exit 1
+            trap 'rm -rf -- "$tmp"' EXIT
+            git clone --branch v1.3.5 --depth 1 https://github.com/rvaiya/warpd.git "$tmp/src" &&
+                cd "$tmp/src" && [[ $(git rev-parse HEAD) == effea40* ]] &&
+                git apply "$DOTFILES_DIR/configs/warpd/tiffany-cursor.patch" &&
+                env CFLAGS=-O2 make -j2 DISABLE_WAYLAND=1 &&
+                install -Dm755 bin/warpd "$HOME/.local/lib/warpd/warpd" &&
+                mkdir -p "$HOME/.local/bin" &&
+                if [[ ! -e "$HOME/.local/bin/warpd" && ! -L "$HOME/.local/bin/warpd" ]]; then
+                    ln -s "$HOME/.local/lib/warpd/warpd" "$HOME/.local/bin/warpd"
+                else
+                    [[ -x "$HOME/.local/bin/warpd" ]]
+                fi
+        ) || failed warpd
+    fi
+    "$DOTFILES_DIR/scripts/local-bin/otter-install-assets" || failed otter-install-assets
+    if pacman -Q wispr-flow-appimage &>/dev/null; then
+        if ! pacman -Qk wispr-flow-appimage &>/dev/null || [[ ! -x /usr/bin/wispr-flow ]]; then
+            info "Восстанавливаю доступ текущего пользователя к каталогам Wispr"
+            sudo /usr/bin/python3 -I "$DOTFILES_DIR/scripts/maintenance/wispr-access.py" || failed wispr-access
+        fi
+        if ! pacman -Qk wispr-flow-appimage &>/dev/null || [[ ! -x /usr/bin/wispr-flow ]]; then
+            failed wispr-runtime
+        fi
+    fi
+fi
+
+if [[ "$DO_SCRIPTS" == 1 ]]; then
     if [[ -f /opt/wispr-flow-appimage/usr/lib/wispr-flow/resources/app.asar ]]; then
         python "$DOTFILES_DIR/scripts/maintenance/install-wispr-context.py" || warn "Wispr context: оригинальная сборка сохранена"
     fi
     if [[ "$DO_PKGS" == 1 ]] && command -v go >/dev/null 2>&1; then
-        "$HOME/.local/bin/lazyssh-install" || warn "SSH-менеджер: повтори lazyssh-install"
+        "$HOME/.local/bin/lazyssh-install" || failed lazyssh-install
     fi
     if command -v cargo >/dev/null 2>&1; then
-        bash "$DOTFILES_DIR/scripts/maintenance/build-workstation-files.sh" || warn "Rust-утилиты не собраны: повтори scripts/maintenance/build-workstation-files.sh"
+        bash "$DOTFILES_DIR/scripts/maintenance/build-workstation-files.sh" || failed workstation-files
     else
         warn "Для Rust-утилит нужен пакет rust; после установки запусти scripts/maintenance/build-workstation-files.sh"
     fi
@@ -429,7 +515,9 @@ if [ "$DO_SERVICES" = "1" ]; then
     systemctl --user daemon-reload
     systemctl --user enable --now proton-quota.timer
     # Screenshots are reviewed manually. No age-based removal.
-    systemctl --user enable --now wispr-a11y-guard.timer
+    if [[ -x /usr/bin/wispr-flow ]]; then
+        systemctl --user enable --now wispr-a11y-guard.timer
+    fi
     if python3 -c 'import json,sys; from pathlib import Path; p=Path(sys.argv[1]); sys.exit(0 if p.exists() and json.loads(p.read_text()).get("enabled") is True else 1)' "$HOME/.config/workstation-backup/plan.json"; then
         systemctl --user enable --now workstation-backup-full.timer workstation-backup-keepass.timer
     fi
@@ -458,7 +546,11 @@ fi
 # ══════════════════════════════════════════════════════════════════
 echo ""
 echo -e "${PUR}${BOLD}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${R}"
-echo -e "${GRN}${BOLD}  Установка завершена!${R}"
+if (( ${#failures[@]} )); then
+    warn "Установка частичная. Пропущены или не установлены: ${failures[*]}"
+else
+    ok "Установка завершена"
+fi
 echo -e "${PUR}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${R}"
 echo ""
 
@@ -473,3 +565,5 @@ echo -e "  ${CYN}3.${R} Если применялась системная ча�
 echo ""
 
 # The EXIT trap stops only this installer's sudo keepalive.
+
+if (( ${#failures[@]} )); then exit 2; fi

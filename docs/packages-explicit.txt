@@ -1,11 +1,11 @@
 7zip
+age
 aircrack-ng
 alsa-utils
 amass
-anki
-antigravity-cli
 apparmor
 apparmor.d-git
+arjun
 autopsy
 awesome
 ayugram-desktop-bin
@@ -13,9 +13,9 @@ base
 base-devel
 bat
 betterlockscreen
+bind
 binwalk
 blackarch-mirrorlist
-bleachbit
 bloodhound
 blue-recorder-git
 bluetuith
@@ -40,18 +40,16 @@ chatgpt-desktop
 checksec
 chrony
 clang
-claude-desktop
 cloc
 cloudflared
-code
 cpufetch
 cryptsetup
 curl
 cutter-bin
-deepseek-harness-desktop
 detect-it-easy-bin
 dex
 dhcpcd
+dirsearch
 discord
 dmidecode
 dnsmasq
@@ -74,6 +72,7 @@ feh
 feroxbuster
 ffmpegthumbnailer
 ffuf
+firefox
 fish
 flameshot
 flatpak
@@ -108,6 +107,7 @@ ida-free
 imagemagick
 impacket
 impala
+incy-bin
 intel-ucode
 iverilog
 iwd
@@ -115,10 +115,10 @@ jadx
 jdk21-openjdk
 john
 jq
+katana-git
 keepassxc
 kernel-modules-hook
 keyd
-kimi-desktop-bin
 kitty
 koreader-bin
 lazydocker
@@ -184,6 +184,7 @@ obsidian
 openai-codex-bin
 openbsd-netcat
 opencl-nvidia-580xx
+openconnect
 openresolv
 openssl-1.1
 openvpn
@@ -213,7 +214,6 @@ python-pwntools
 python-pycryptodome
 python-pynvim
 python-scapy
-qbittorrent
 qemu-full
 qt5-imageformats
 qt5-multimedia
@@ -236,7 +236,6 @@ snap-pac
 snapper
 snapper-rollback
 sof-firmware
-sqlitebrowser
 sqlmap
 sshfs
 strace
@@ -251,6 +250,7 @@ terminus-font
 tgpt
 thinkfan
 throne
+thronectl-bin
 tldr
 tlp
 tlp-rdw

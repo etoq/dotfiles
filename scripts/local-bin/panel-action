@@ -18,7 +18,10 @@ if action in tools: term(str(H/'.local/bin/otter-tools'),action)
 elif action=='launcher':
     silver=(H/'.config/desktop-theme/current').resolve().name=='mono'
     os.environ.pop('NO_COLOR',None)
-    launch(['kitty','--class','otter','--override','remember_window_size=no','--override','initial_window_width=500','--override','initial_window_height=420','--override','window_padding_width=22.5 12.75 7.5 17.25','--override','background=#0a0a0a' if silver else 'background=#101B20','--override','foreground=#dedede' if silver else 'foreground=#C5D6D8','-e',str(H/'.local/bin/otter-launcher')])
+    bundled=H/'.local/bin/otter-launcher'
+    fallback=Path(__file__).resolve().parents[1]/'maintenance/otter-aur.py'
+    launcher=[str(bundled)] if os.access(bundled,os.X_OK) else ['/usr/bin/python3',str(fallback)]
+    launch(['kitty','--class','otter','--override','remember_window_size=no','--override','initial_window_width=500','--override','initial_window_height=420','--override','window_padding_width=22.5 12.75 7.5 17.25','--override','background=#0a0a0a' if silver else 'background=#101B20','--override','foreground=#dedede' if silver else 'foreground=#C5D6D8','-e',*launcher])
 elif action=='monitor': launch(['kitty','--class','panel-monitor','--start-as=fullscreen','-e','btop'])
 elif action=='network': term('nmtui')
 elif action=='vpn': launch([str(H/'.local/bin/desktop-app'),'open','throne'])
