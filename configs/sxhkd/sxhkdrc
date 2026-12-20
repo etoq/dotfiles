@@ -23,7 +23,7 @@ super + s
     ~/.local/bin/desktop-app open localsend
 
 super + x
-    kitty --class codex-terminal --override font_size=14.7 --directory "$HOME/learning/linux-re" -e /usr/bin/codex resume
+    ~/.local/bin/study-hub --chat linux-re
 
 super + shift + d
     ~/.local/bin/desktop-app open discord

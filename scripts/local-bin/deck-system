@@ -40,20 +40,40 @@ def status():
     break
   if command(['systemctl','--user','is-failed','workstation-backup@'+('keepass' if scope=='partial' else 'full')+'.service'])=='failed':
    backup[scope+'_failed']=True
+ try:
+  import datetime as dt
+  estimate=json.loads((root.parent/'estimate.json').read_text())
+  measured=dt.datetime.fromisoformat(estimate['measured'])
+  full=backup.get('full_date') or backup.get('last_full_success')
+  if (not full or measured>=dt.datetime.fromisoformat(full)) and 0<=(dt.datetime.now().astimezone()-measured).total_seconds()<604800:
+   backup['estimate_date']=measured.strftime('%d.%m')
+   backup['low_margin']=estimate['bytes']>=estimate['limit']*.9
+   backup['headroom']=round((estimate['limit']-estimate['bytes'])/1000000,1)
+ except (OSError,KeyError,TypeError,ValueError):pass
  import os
  runtime=Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))
  try:bar=json.loads((runtime/'panel-lab-awesome/status.json').read_text())
  except (OSError,ValueError):bar={}
  gpu=Path('/sys/module/nvidia/version')
  health=bar.get('battery_health')
- details=[bar.get('net_label',''), 'АКБ '+str(health)+'%' if health else '',
-          'NVIDIA '+gpu.read_text().strip() if gpu.is_file() else '']
- if (runtime/'study-quiet').exists():details.append('Фокус')
- if (runtime/'clip-paused').exists():details.append('Буфер на паузе')
+ profile=''
+ try:
+  power=Path('/run/tlp/last_pwr').read_text().split()[0]
+  profile={'0':'Производительность','1':'Баланс','2':'Тихий'}.get(power,'')
+ except (OSError,IndexError):pass
+ modes=[]
+ if (runtime/'study-quiet').exists():modes.append('Фокус')
+ if (runtime/'clip-paused').exists():modes.append('Буфер на паузе')
  ttys=command(['ps','-u',str(os.getuid()),'-o','tty=,comm='])
  consoles=sorted({r.split()[0] for r in ttys.splitlines() if r.startswith('tty') and r.split()[-1] in ('bash','fish','zsh')})
+ graphics='NVIDIA '+gpu.read_text().strip() if gpu.is_file() else ''
+ network=bar.get('net_label','')
+ system=dict(network=network,gpu=graphics,profile=profile,battery_health=health,
+             modes=modes,consoles=consoles,muted=bar.get('muted'))
+ # Preserve the text summary for other clients.
+ details=[network,'АКБ '+str(health)+'%' if health else '',graphics,profile,*modes]
  if consoles:details.insert(0,'⚠ '+', '.join(consoles))
- return dict(details=' · '.join(filter(None,details)),sinks=sinks,sources=sources,default_sink=sink,default_source=source,vms=vms['names'],vm_available=vms['available'],backup=backup)
+ return dict(system=system,details=' · '.join(filter(None,details)),sinks=sinks,sources=sources,default_sink=sink,default_source=source,vms=vms['names'],vm_available=vms['available'],backup=backup)
 action=sys.argv[1] if len(sys.argv)>1 else 'status'
 if action=='status':print(json.dumps(status(),ensure_ascii=False))
 elif action in ('set-sink','set-source') and len(sys.argv)==3:

@@ -63,9 +63,7 @@ elif action=='workspace' and len(sys.argv)>2 and sys.argv[2].isdigit():
     n=int(sys.argv[2])
     if 1<=n<=10:sp.run(['awesome-client',f'tiffany.view_tag({n})'] if AWESOME else ['bspc','desktop','-f',f'^{n}'])
 elif action=='focus':
-    on=sp.check_output(['dunstctl','is-paused']).strip()!=b'true'
-    sp.run(['dunstctl','set-paused','true' if on else 'false'])
-    sp.run(['notify-send','Фокус','Уведомления приостановлены' if on else 'Уведомления включены'])
+    sys.exit(sp.call([str(H/'.local/bin/arch-actions'),'focus']))
 elif action=='switch': launch([str(H/'.local/bin/panel-switch')])
 elif action=='dashboard': launch([str(H/'.local/bin/panel-dashboard')])
 else: sys.exit('Unknown action: '+action)

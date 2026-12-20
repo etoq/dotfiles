@@ -18,7 +18,7 @@ Awesome — текущий рабочий оконный менеджер; bspwm
 | Win+S | Показать LocalSend, включая восстановление из трея |
 | Win+T | Переводчик |
 | Win+Alt+T | Вернуть окно в тайловый режим |
-| Win+X | Codex resume в ~/learning/linux-re · масштаб 130% |
+| Win+X | Диалог Linux RE в ChatGPT Desktop, как в Otter → re → 5 и hub → 1 → Enter |
 | Win+Shift+N / P | Yazi / pavucontrol |
 | Win+Shift+X / C / K / R | Пипетка / калькулятор / календарь / работа, отдых и таймер |
 | Win+1…7 | Переключить рабочий стол |

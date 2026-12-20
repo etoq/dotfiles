@@ -38,11 +38,13 @@ if (H/'.local/lib/xssproxy/xssproxy').is_file():call(['systemctl','--user','star
 call(['systemctl','--user','start','study.service'])
 call(['systemctl','--user','start','wallpaper-rotate.timer'])
 once('dunst',['dunst'])
+if (Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))/'study-quiet').exists():
+ call([H/'.local/bin/arch-actions','refresh-focus'])
 once('xsettingsd',['xsettingsd'])
 call([H/'.local/bin/desktop-app','ensure-service','throne'])
 call([H/'.local/bin/desktop-app','ensure-service','udiskie'])
 once('picom',['picom','--config',H/'.config/picom/picom.conf'])
-once('greenclip',['greenclip','daemon'])
+if not (Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))/'clip-paused').exists():once('greenclip',['greenclip','daemon'])
 once('flameshot',['flameshot'])
 warpd=H/'.local/bin/warpd'
 if warpd.is_file():once('warpd',[warpd,'-f'])

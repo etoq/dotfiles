@@ -29,6 +29,22 @@ class Lifecycle(unittest.TestCase):
             activate.assert_called_with(123)
             launch.assert_not_called()
 
+    def test_study_chat_routes_once_from_open_or_hidden_app(self):
+        thread = app.UUID(int=123)
+        for windows in ([{'window': 321}], []):
+            with self.subTest(visible=bool(windows)), tempfile.TemporaryDirectory() as tmp, \
+                    patch.dict(app.os.environ, {'XDG_RUNTIME_DIR': tmp, 'XDG_STATE_HOME': tmp}), \
+                    patch.object(app, 'managed_windows', side_effect=[windows, [{'window': 321}]]), \
+                    patch.object(app, 'activate') as activate, patch.object(app.sp, 'Popen') as launch:
+                app.open_app('chatgpt', thread)
+                self.assertEqual(launch.call_count, 1)
+                self.assertEqual(launch.call_args.args[0], ['/usr/bin/chatgpt', f'codex://threads/{thread}'])
+                activate.assert_called_once_with(321)
+
+    def test_study_thread_cannot_be_passed_to_other_apps(self):
+        with self.assertRaises(ValueError):
+            app.open_app('discord', app.UUID(int=123))
+
     def test_hidden_window_uses_native_single_instance_activation(self):
         with tempfile.TemporaryDirectory() as tmp, patch.dict(app.os.environ,
                 {'XDG_RUNTIME_DIR': tmp, 'XDG_STATE_HOME': tmp}), \

@@ -19,7 +19,7 @@ callback          = ""
 # ── OVERLAY — картинка по центру ─────────────────────────────────────────────
 [overlay]
 # Увеличили размер картинки с 36x10 до 65x14 (сделали её широкой панорамой)
-overlay_cmd = '"$HOME/dotfiles/scripts/local-bin/otter-dolphin"'
+overlay_cmd = '"$HOME/.local/bin/otter-dolphin"'
 overlay_trimmed_lines = 0
 overlay_height        = 14
 move_overlay_right    = 2
@@ -39,8 +39,8 @@ customized_list_order = true
 # Удлинили линию сепаратора
 separator = """\u001B[38;2;126;153;159m  ──────────────────────────────────────────────\u001B[0m"""
 footer    = ""
-default_module_message = "  \u001B[38;2;126;153;159m│  \u001B[38;2;10;186;181m \u001B[0m локально · g для Google"
-empty_module_message   = "  \u001B[38;2;126;153;159m│  \u001B[38;2;10;186;181m \u001B[0m app launcher"
+default_module_message = "  \u001B[38;2;126;153;159m│  \u001B[38;2;10;186;181m \u001B[0m Поиск в Google"
+empty_module_message   = "  \u001B[38;2;126;153;159m│  \u001B[38;2;10;186;181m \u001B[0m Приложения"
 indicator_with_arg_module = "\u001B[38;2;10;186;181m❯\u001B[0m"
 indicator_no_arg_module   = "\u001B[38;2;126;153;159m○\u001B[0m"
 prefix_color       = "\u001B[38;2;10;186;181m\u001B[1m"
@@ -51,60 +51,125 @@ move_interface_right = 0
 # Опустили текст ниже, так как картинка теперь высотой 14 строк
 move_interface_down  = 10 # ══════════════════════════════════════════════════════════════════════════════
 
-
+# Учёба
 [[modules]]
-description = "Проверка обновления"
-prefix = "checkupd"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module checkupd"
+description = "Центр обучения"
+prefix = "hub"
+cmd = 'exec "$HOME/.local/bin/otter-run" --module hub'
 unbind_proc = false
 
 [[modules]]
-description = "Ошибки · выбрать период"
-prefix = "errors"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module errors"
+description = "Учебные окна"
+prefix = "re"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module re"
 unbind_proc = false
 
 [[modules]]
-description = "Дубликаты"
-prefix = "dupes"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module dupes"
+description = "Фокус"
+prefix = "focus"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module focus"
 unbind_proc = false
 
 [[modules]]
-description = "Размер папок"
-prefix = "growth"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module growth"
+description = "Таймер · работа, отдых или без учёта"
+prefix = "study"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module study"
 unbind_proc = false
 
 [[modules]]
-description = "Формат файла"
-prefix = "kind"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module kind"
+prefix = "learn"
+description = "Файлы · Linux RE"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module learn"
 unbind_proc = false
 
 [[modules]]
-description = "Сравнить бинарники"
-prefix = "bdiff"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module bdiff"
+description = "Linux RE Atlas"
+prefix = "atl"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module atl"
 unbind_proc = false
 
-[[modules]]
-description = "Извлечь объект"
-prefix = "carve"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module carve"
-unbind_proc = false
-
-[[modules]]
-description = "Режим вентилятора"
-prefix = "fan"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module fan"
-unbind_proc = false
-
+# Приложения
 [[modules]]
 description = "Приложения"
 prefix = "app"
 cmd = 'exec "$HOME/.local/bin/otter-apps"'
 
+[[modules]]
+description = "Пароли"
+prefix = "kp"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module kp"
+unbind_proc = false
+
+[[modules]]
+description = "Заметки · Obsidian"
+prefix = "obs"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module obs"
+unbind_proc = false
+
+[[modules]]
+description = "Яндекс Музыка"
+prefix = "music"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module music"
+unbind_proc = false
+
+[[modules]]
+description = "Discord"
+prefix = "ds"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module ds"
+unbind_proc = false
+
+[[modules]]
+description = "Диктовка"
+prefix = "wf"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module wf"
+unbind_proc = false
+
+
+[[modules]]
+description = "ChatGPT"
+prefix = "pai"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module pai"
+unbind_proc = false
+
+[[modules]]
+description = "Codex"
+prefix = "cx"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module cx"
+unbind_proc = false
+
+[[modules]]
+description = "Gemini"
+prefix = "gai"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module gai"
+unbind_proc = false
+
+[[modules]]
+description = "Arena AI"
+prefix = "aai"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module aai"
+unbind_proc = false
+
+[[modules]]
+description = "RemNote"
+prefix = "rem"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module rem --argument '{}'"
+with_argument = true
+url_encode = true
+unbind_proc = false
+
+[[modules]]
+description = "Документы · LibreOffice"
+prefix = "lof"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module lof"
+unbind_proc = false
+
+[[modules]]
+description = "NotebookLM"
+prefix = "nlm"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module nlm"
+unbind_proc = false
+
+# Файлы и заметки
 [[modules]]
 description = "Найти файл"
 prefix = "fo"
@@ -144,81 +209,104 @@ with_argument = true
 url_encode = true
 
 [[modules]]
-description = "Пароли"
-prefix = "kp"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module kp"
+description = "Hex-редактор"
+prefix = "hex"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module hex --argument '{}'"
 unbind_proc = false
-
-[[modules]]
-description = "Заметки · Obsidian"
-prefix = "obs"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module obs"
-unbind_proc = false
-
-[[modules]]
-description = "Документы · LibreOffice"
-prefix = "lof"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module lof"
-unbind_proc = false
-
-[[modules]]
-description = "Яндекс Музыка"
-prefix = "music"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module music"
-unbind_proc = false
-
-[[modules]]
-description = "Discord"
-prefix = "ds"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module ds"
-unbind_proc = false
-
-[[modules]]
-description = "Диктовка"
-prefix = "wf"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module wf"
-unbind_proc = false
-
-# ── Веб и помощники ──────────────────────────────────────────────
-
-[[modules]]
-description = "ChatGPT"
-prefix = "pai"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module pai"
-unbind_proc = false
-
-[[modules]]
-description = "Codex"
-prefix = "cx"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module cx"
-unbind_proc = false
-
-[[modules]]
-description = "Gemini"
-prefix = "gai"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module gai"
-unbind_proc = false
-
-[[modules]]
-description = "NotebookLM"
-prefix = "nlm"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module nlm"
-unbind_proc = false
-
-[[modules]]
-description = "Arena AI"
-prefix = "aai"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module aai"
-unbind_proc = false
-
-[[modules]]
-description = "RemNote"
-prefix = "rem"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module rem --argument '{}'"
 with_argument = true
 url_encode = true
+
+[[modules]]
+description = "Сведения о файле"
+prefix = "info"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module info --argument '{}'"
+unbind_proc = false
+with_argument = true
+url_encode = true
+
+[[modules]]
+description = "Распознать текст"
+prefix = "ocr"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module ocr"
 unbind_proc = false
 
+[[modules]]
+description = "CyberChef · локально"
+prefix = "cc"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module cc"
+unbind_proc = false
+
+[[modules]]
+description = "Очистить метаданные"
+prefix = "meta"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module meta --argument '{}'"
+with_argument = true
+unbind_proc = false
+url_encode = true
+
+[[modules]]
+description = "Клавиатура · VIA"
+prefix = "via"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module via"
+unbind_proc = false
+
+# Инструменты
+[[modules]]
+prefix = "pet"
+description = "Дельфин · сцены и режимы"
+cmd = 'exec "$HOME/.local/bin/otter-run" --module pet'
+unbind_proc = false
+
+[[modules]]
+description = "Claude"
+prefix = "acl"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module acl"
+unbind_proc = false
+
+
+[[modules]]
+description = "Дубликаты"
+prefix = "dupes"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module dupes"
+unbind_proc = false
+
+[[modules]]
+description = "Размер папок"
+prefix = "growth"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module growth"
+unbind_proc = false
+
+[[modules]]
+description = "Формат файла"
+prefix = "kind"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module kind"
+unbind_proc = false
+
+[[modules]]
+description = "Сравнить бинарники"
+prefix = "bdiff"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module bdiff"
+unbind_proc = false
+
+[[modules]]
+description = "Извлечь объект"
+prefix = "carve"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module carve"
+unbind_proc = false
+
+[[modules]]
+description = "Режим вентилятора"
+prefix = "fan"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module fan"
+unbind_proc = false
+
+[[modules]]
+description = "Профили · батарея, учёба и ВМ"
+prefix = "pwr"
+cmd = 'exec "$HOME/.local/bin/otter-run" --module pwr'
+unbind_proc = false
+
+# Поиск и Git
 [[modules]]
 description = "Поиск · ArchWiki"
 prefix = "aw"
@@ -266,13 +354,6 @@ cmd = "exec \"$HOME/.local/bin/otter-run\" --module tr --argument '{}'"
 with_argument = true
 url_encode = true
 unbind_proc = false
-[[modules]]
-description = "Claude"
-prefix = "acl"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module acl"
-unbind_proc = false
-
-# ── Разработка и файлы ──────────────────────────────────────────────
 
 [[modules]]
 description = "Git"
@@ -292,49 +373,7 @@ prefix = "jq"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module jq"
 unbind_proc = false
 
-[[modules]]
-description = "Hex-редактор"
-prefix = "hex"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module hex --argument '{}'"
-unbind_proc = false
-with_argument = true
-url_encode = true
-
-[[modules]]
-description = "Сведения о файле"
-prefix = "info"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module info --argument '{}'"
-unbind_proc = false
-with_argument = true
-url_encode = true
-
-[[modules]]
-description = "Распознать текст"
-prefix = "ocr"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module ocr"
-unbind_proc = false
-
-[[modules]]
-description = "CyberChef · локально"
-prefix = "cc"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module cc"
-unbind_proc = false
-
-[[modules]]
-description = "Очистить метаданные"
-prefix = "meta"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module meta --argument '{}'"
-with_argument = true
-unbind_proc = false
-url_encode = true
-
-[[modules]]
-description = "Клавиатура · VIA"
-prefix = "via"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module via"
-unbind_proc = false
-# ── Реверс и CTF ──────────────────────────────────────────────
-
+# Реверс и CTF
 [[modules]]
 description = "IDA Free"
 prefix = "ida"
@@ -345,12 +384,6 @@ unbind_proc = false
 description = "Ghidra"
 prefix = "ghi"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module ghi"
-unbind_proc = false
-
-[[modules]]
-description = "Linux RE Atlas"
-prefix = "atl"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module atl"
 unbind_proc = false
 
 [[modules]]
@@ -384,6 +417,7 @@ cmd = "exec \"$HOME/.local/bin/otter-run\" --module rnt --argument '{}'"
 with_argument = true
 unbind_proc = false
 url_encode = true
+
 [[modules]]
 description = "Трафик · Wireshark"
 prefix = "wsh"
@@ -397,6 +431,7 @@ cmd = "exec \"$HOME/.local/bin/otter-run\" --module nm --argument '{}'"
 with_argument = true
 unbind_proc = false
 url_encode = true
+
 [[modules]]
 description = "Веб · Burp Suite"
 prefix = "burp"
@@ -420,7 +455,67 @@ description = "AD · BloodHound"
 prefix = "bh"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module bh"
 unbind_proc = false
-# ── Виртуальные машины ──────────────────────────────────────────────
+
+# Система и ВМ
+[[modules]]
+description = "Система"
+prefix = "sys"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module sys"
+unbind_proc = false
+
+[[modules]]
+description = "Журнал ошибок"
+prefix = "errors"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module errors"
+unbind_proc = false
+
+[[modules]]
+description = "Проверка обновления"
+prefix = "checkupd"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module checkupd"
+unbind_proc = false
+
+[[modules]]
+description = "Обновить систему"
+prefix = "upd"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module upd"
+unbind_proc = false
+
+[[modules]]
+description = "Обновить всё"
+prefix = "yupd"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module yupd"
+unbind_proc = false
+
+[[modules]]
+description = "Очистка с предпросмотром"
+prefix = "clean"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module clean"
+unbind_proc = false
+
+[[modules]]
+description = "Откат графики · только проверка"
+prefix = "rescue"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module rescue"
+unbind_proc = false
+
+[[modules]]
+description = "Снимки системы"
+prefix = "snap"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module snap"
+unbind_proc = false
+
+[[modules]]
+description = "Удаление пакетов"
+prefix = "rm"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module rm"
+unbind_proc = false
+
+[[modules]]
+description = "Процессы"
+prefix = "kill"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module kill"
+unbind_proc = false
 
 [[modules]]
 description = "VM · virt-manager"
@@ -434,7 +529,6 @@ prefix = "vms"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module vms"
 
 
-# ── Мониторинг и обслуживание ──────────────────────────────────────────────
 
 [[modules]]
 description = "Нагрузка"
@@ -460,58 +554,30 @@ prefix = "dsk"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module dsk"
 unbind_proc = false
 
+# Сеть и сеанс
 [[modules]]
-description = "Система"
-prefix = "sys"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module sys"
-unbind_proc = false
-
-[[modules]]
-description = "Журнал"
-prefix = "log"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module log"
-unbind_proc = false
-
-[[modules]]
-description = "Обновить систему"
-prefix = "upd"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module upd"
-unbind_proc = false
-
-[[modules]]
-description = "Обновить всё"
-prefix = "yupd"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module yupd"
-unbind_proc = false
-
-[[modules]]
-description = "Очистка системы"
-prefix = "clean"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module clean"
-unbind_proc = false
-
-[[modules]]
-description = "Снимки системы"
-prefix = "snap"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module snap"
-unbind_proc = false
-
-[[modules]]
-description = "Удаление пакетов"
-prefix = "rm"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module rm"
-unbind_proc = false
-
-[[modules]]
-description = "Процессы"
-prefix = "kill"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module kill"
+description = "Сеть · DNS, TUN и Mixed"
+prefix = "net"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module net"
 unbind_proc = false
 
 [[modules]]
 description = "WireGuard · A/D"
 prefix = "wg"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module wg"
+unbind_proc = false
+
+[[modules]]
+prefix = "ssh"
+description = "SSH"
+with_argument = false
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module ssh"
+unbind_proc = false
+
+[[modules]]
+description = "Пауза истории буфера на 5 мин / продолжить"
+prefix = "privacy"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module privacy"
 unbind_proc = false
 
 [[modules]]
@@ -545,6 +611,12 @@ cmd = "exec \"$HOME/.local/bin/otter-run\" --module ip"
 unbind_proc = false
 
 [[modules]]
+description = "Порты"
+prefix = "ports"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module ports"
+unbind_proc = false
+
+[[modules]]
 description = "Закрыть все"
 prefix = "ol"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module ol"
@@ -556,100 +628,48 @@ prefix = "sl"
 cmd = "systemctl suspend"
 
 [[modules]]
-description = "Таймер"
-prefix = "timer"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module timer --argument '{}'"
-unbind_proc = false
-with_argument = true
-url_encode = true
-
-[[modules]]
-description = "Работа и отдых"
-prefix = "study"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module study"
-unbind_proc = false
-
-[[modules]]
 description = "Питание"
 prefix = "po"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module po"
 
 
-# Служебный поиск: без префикса, скрыт из подсказок и списка ?.
-[[modules]]
-description = "Порты"
-prefix = "ports"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module ports"
-unbind_proc = false
 
-[[modules]]
-description = "Локальные подсказки"
-prefix = "__search"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module __search --argument '{}'"
-with_argument = true
-url_encode = true
-unbind_proc = false
-hidden = true
-
-[[modules]]
-prefix = "ssh"
-description = "SSH"
-with_argument = false
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module ssh"
-unbind_proc = false
-
+# Служебные команды
 [[modules]]
 prefix = "health"
 description = "Состояние"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module health"
 unbind_proc = false
+hidden = true
 
 [[modules]]
-prefix = "learn"
-description = "Учёба"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module learn"
+description = "Журнал"
+prefix = "log"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module errors"
 unbind_proc = false
-
-[[modules]]
-description = "Вернуть учебные окна · Codex + Obsidian"
-prefix = "re"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module re"
-unbind_proc = false
-
-[[modules]]
-description = "Фокус без часов · вкл/выкл"
-prefix = "focus"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module focus"
-unbind_proc = false
+hidden = true
 
 [[modules]]
 description = "Диагностика рабочего места"
 prefix = "doctor"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module doctor"
 unbind_proc = false
+hidden = true
 
 [[modules]]
-description = "Откат графики · только проверка"
-prefix = "rescue"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module rescue"
+description = "Таймер"
+prefix = "timer"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module timer --argument '{}'"
 unbind_proc = false
+with_argument = true
+url_encode = true
+hidden = true
 
 [[modules]]
-description = "Пауза истории буфера на 5 мин / продолжить"
-prefix = "privacy"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module privacy"
-unbind_proc = false
-
-[[modules]]
-description = "Сеть · DNS, HTTPS и Mixed"
-prefix = "net"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module net"
-unbind_proc = false
-
-[[modules]]
-description = "Google · явный поиск"
-prefix = "g"
-cmd = "exec \"$HOME/.local/bin/otter-run\" --module g --argument '{}'"
+description = "Поиск в Google"
+prefix = "__search"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module __search --argument '{}'"
 with_argument = true
 url_encode = true
 unbind_proc = false
+hidden = true

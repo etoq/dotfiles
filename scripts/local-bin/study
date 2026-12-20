@@ -208,13 +208,23 @@ def report_lines(db, period='all'):
     return rows
 
 
-def duration(text):
-    match = re.fullmatch(r'(\d+(?:\.\d+)?)([smh]?)', text.strip().lower())
-    if not match:
-        raise ValueError('Длительность: 25 (минут), 90s, 25m или 1h.')
-    seconds = float(match[1]) * {'s': 1, '': 60, 'm': 60, 'h': 3600}[match[2]]
-    if not 1 <= seconds <= 7*86400:
-        raise ValueError('Таймер: от 1 секунды до 7 дней.')
+def duration(value):
+    value = value.strip().lower().replace(' ', '')
+    if re.fullmatch(r'\d+', value):
+        seconds = int(value) * 60  # bare numbers are minutes
+    elif re.fullmatch(r'\d+\.\d+[smh]?', value):
+        seconds = float(value.rstrip('hms')) * {'s': 1, 'm': 60, 'h': 3600}.get(value[-1], 60)
+    elif re.fullmatch(r'\d+:\d{2}(:\d{2})?', value):
+        parts = list(map(int, value.split(':')))
+        if any(n >= 60 for n in parts[1:]):
+            raise ValueError('Минуты/секунды после двоеточия должны быть меньше 60')
+        seconds = sum(n * 60 ** i for i, n in enumerate(reversed(parts)))
+    elif re.fullmatch(r'(?:\d+[hms])+', value):
+        seconds = sum(int(n) * {'h': 3600, 'm': 60, 's': 1}[unit] for n, unit in re.findall(r'(\d+)([hms])', value))
+    else:
+        raise ValueError('Длительность: 25m, 1h30m, 90s, 05:30; число без единицы — минуты')
+    if not 1 <= seconds <= 7 * 86400:
+        raise ValueError('Допустимая длительность: от 1 секунды до 7 дней')
     return seconds
 
 
@@ -350,7 +360,7 @@ def main():
     parser = argparse.ArgumentParser(description='Таймеры работы, отдыха и без аналитики.')
     commands = parser.add_subparsers(dest='command')
     commands.add_parser('daemon', help='Фоновое выполнение только запущенных таймеров')
-    commands.add_parser('bar', help='Оставшееся время для Polybar')
+    commands.add_parser('bar', help='Оставшееся время для Polybar').add_argument('--watch',action='store_true')
     for name in ('work', 'rest', 'timer'):
         cmd = commands.add_parser(name, help={'work': 'Таймер работы', 'rest': 'Таймер отдыха',
                                               'timer': 'Таймер без аналитики'}[name])
@@ -362,8 +372,20 @@ def main():
     cmd.add_argument('--json', action='store_true')
     args = parser.parse_args()
     if args.command == 'bar':
-        print(bar_text())
-        return
+        if not args.watch:
+            print(bar_text())
+            return
+        import select
+        signal.signal(signal.SIGPIPE,signal.SIG_DFL)
+        poll=select.poll()
+        poll.register(sys.stdout.fileno(),select.POLLHUP|select.POLLERR)
+        previous=None
+        while True:
+            value=bar_text()
+            if value!=previous:
+                print(value,flush=True)
+                previous=value
+            if poll.poll(1000 if value else 1600):return
     db = database()
     try:
         if args.command == 'daemon':

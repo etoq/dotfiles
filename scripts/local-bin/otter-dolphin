@@ -1,33 +1,133 @@
-#!/usr/bin/env python3
-"""Choose one LCD sprite per launch, independently for each desktop theme."""
+#!/usr/bin/python
+"""Pick existing LCD art from local, non-content signals. No background process."""
+import argparse
 import fcntl
 import json
 import os
-import random
 from pathlib import Path
+import random
+import sqlite3
+import subprocess
+import time
 
-home = Path.home()
-config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
-state = Path(os.environ.get("XDG_STATE_HOME") or home / ".local/state") / "otter-tools"
-mode = "mono" if (config / "desktop-theme/current").resolve().name == "mono" else "tiffany"
-folder = Path(__file__).resolve().parents[2] / "configs/desktop-theme" / mode / "dolphins"
-names = sorted(p.name for p in folder.glob("*.png"))
-state.mkdir(parents=True, exist_ok=True)
-with (state / f"dolphin-{mode}.json").open("a+") as f:
-    fcntl.flock(f, fcntl.LOCK_EX)
-    f.seek(0)
+home=Path.home()
+config=Path(os.environ.get('XDG_CONFIG_HOME') or home/'.config')
+base=Path(os.environ.get('XDG_STATE_HOME') or home/'.local/state')
+state=base/'otter-tools'
+runtime=Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))
+mode='mono' if (config/'desktop-theme/current').resolve().name=='mono' else 'tiffany'
+folder=Path(__file__).resolve().parents[2]/'configs/desktop-theme'/mode/'dolphins'
+labels={'chip':'Микросхема','detective':'Поиск','focus':'Клавиши HJKL','graph':'Граф функций',
+        'lab':'Лаборатория','linux':'Linux','notes':'Заметки','sleep':'Сон','solder':'Пайка',
+        'space':'Rust','study':'Учёба','terminal':'Терминал','winter':'Утренний кофе'}
+choices={'auto':'По ситуации','shuffle':'Перемешать все сцены',**labels}
+
+def context(hour,desk,low,upgrade,quiet,study):
+    if low:return ['sleep']
+    if upgrade:return ['solder','chip']
+    if quiet:return ['focus','study']
+    if study=='work':return ['study','notes']
+    if study=='rest' or hour>=22 or hour<6:return ['sleep']
+    if desk==3:return ['graph','chip','detective']
+    if desk==6:return ['lab','linux']
+    if 6<=hour<10:return ['winter','linux']
+    return {1:['study','space'],2:['terminal','focus','space'],4:['notes','study','terminal'],
+            5:['detective','linux'],7:['linux','winter','space']}.get(desk,[])
+
+def upgrading():
+    if Path('/var/lib/pacman/db.lck').exists():return True
     try:
-        data = json.load(f)
-    except ValueError:
-        data = {}
-    queue = data.get("queue", []) if isinstance(data, dict) else []
-    if not isinstance(queue, list) or not queue or not all(n in names for n in queue):
-        queue = names.copy()
+        with (base/'workstation-update/lock').open('r') as handle:
+            fcntl.flock(handle,fcntl.LOCK_SH|fcntl.LOCK_NB)
+    except BlockingIOError:return True
+    except OSError:pass
+    return False
+
+def signals():
+    desk=0
+    try:
+        layout=json.loads((runtime/'panel-lab-awesome/workspaces.json').read_text())
+        desk=next(t['id'] for s in layout for t in s['tags'] if t['active'])
+    except (OSError,ValueError,KeyError,TypeError,StopIteration):pass
+    low=False
+    try:
+        bat=Path('/sys/class/power_supply/BAT0')
+        low=(bat/'status').read_text().strip()=='Discharging' and int((bat/'capacity').read_text())<=18
+    except (OSError,ValueError):pass
+    timer=None
+    try:
+        path=(base/'study/activity.sqlite3').as_uri()
+        with sqlite3.connect(path+'?mode=ro',uri=True,timeout=.03) as db:
+            row=db.execute("select kind from timer_runs where status='running' and boot=?",
+                           (Path('/proc/sys/kernel/random/boot_id').read_text().strip(),)).fetchone()
+            if row:timer=row[0]
+        db.close()
+    except (OSError,sqlite3.Error):pass
+    return context(time.localtime().tm_hour,desk,low,upgrading(),
+                   (runtime/'study-quiet').exists(),timer)
+
+def choose(names,suggest,last,queue):
+    queue=[n for n in queue if n in names]
+    if not queue:
+        queue=list(names)
         random.shuffle(queue)
-        if len(queue) > 1 and isinstance(data, dict) and queue[-1] == data.get("last"):
-            queue[0], queue[-1] = queue[-1], queue[0]
-    picked = queue.pop()
-    f.seek(0)
-    f.truncate()
-    json.dump(dict(last=picked, queue=queue), f)
-os.execlp("chafa", "chafa", "-s", "46x10", "--stretch", "--colors=full", str(folder / picked))
+    if suggest:
+        pool=[n for n in suggest if n in names and (n!=last or len(suggest)==1)]
+        if pool:
+            picked=random.choice(pool)
+            if picked in queue:queue.remove(picked)
+            return picked,queue
+    pool=[n for n in queue if n!=last] or [n for n in names if n!=last] or queue
+    picked=pool[-1]
+    if picked in queue:queue.remove(picked)
+    if queue==[last] and picked not in queue and len(names)==2:queue=[]
+    return picked,queue
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--menu',action='store_true')
+    parser.add_argument('--name',action='store_true')
+    parser.add_argument('--set',choices=list(choices))
+    args=parser.parse_args()
+    state.mkdir(mode=0o700,parents=True,exist_ok=True)
+    control=state/'pet-mode'
+    try:setting=control.read_text().strip()
+    except OSError:setting='auto'
+    names=sorted(p.stem for p in folder.glob('*.png'))
+    if not names:raise SystemExit('Нет изображений дельфина')
+    if args.menu:
+        print('Дельфин Otter   ·   '+choices.get(setting,'По ситуации'))
+        options=[k for k in choices if k in names or k in ('auto','shuffle')]
+        for i,k in enumerate(options):print(f'{i:2d}   {choices[k]}')
+        while True:
+            answer=input('Номер · Enter оставить текущий режим   ').strip()
+            if not answer:return
+            if not answer.isdecimal() or int(answer)>=len(options):continue
+            key=options[int(answer)]
+            if key in names:
+                subprocess.run(['chafa','-s','46x10','--stretch','--colors=full',folder/(key+'.png')])
+                if input('Закрепить сцену? [y/N] ').lower() not in ('y','да'):continue
+            args.set=key
+            break
+    if args.set:
+        control.write_text(args.set)
+        print(choices[args.set])
+        return
+    with (state/f'dolphin-{mode}.json').open('a+') as f:
+        fcntl.flock(f,fcntl.LOCK_EX)
+        f.seek(0)
+        try:data=json.load(f)
+        except ValueError:data={}
+        if not isinstance(data,dict):data={}
+        queue=data.get('queue',[])
+        if not isinstance(queue,list):queue=[]
+        if setting in names:picked=setting
+        else:
+            picked,queue=choose(names,signals() if setting!='shuffle' else [],
+                                str(data.get('last','')).removesuffix('.png'),queue)
+        f.seek(0);f.truncate()
+        json.dump(dict(last=picked,queue=queue),f)
+    if args.name:print(picked);return
+    os.execlp('chafa','chafa','-s','46x10','--stretch','--colors=full',str(folder/(picked+'.png')))
+
+if __name__=='__main__':main()

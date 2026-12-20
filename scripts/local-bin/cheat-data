@@ -12,16 +12,14 @@ HOME = Path.home()
 def otter():
     config = tomllib.loads((HOME / '.config/otter-launcher/config.toml').read_text())
     modules = {m['prefix']: m.get('description', '') for m in config['modules'] if not m.get('hidden')}
-    categories = [
-        ('OTTER · 1. Приложения', 'app kp obs music ds wf pai cx gai aai rem lof nlm'),
-        ('OTTER · 2. Файлы и заметки', 'fo yz note recent cal calc hex info ocr cc meta via'),
-        ('OTTER · 3. Свои инструменты', 'acl checkupd errors dupes growth kind bdiff carve fan'),
-        ('OTTER · 4. Поиск и Git', 'g aw aur pac gh yt tr lg ldk jq'),
-        ('OTTER · 5. Реверс и CTF', 'ida atl ghi cut die rn rna rnt wsh nm burp bpro msf bh'),
-        ('OTTER · 6. Система и ВМ', 'vm vms top cpu ht dsk sys log upd yupd health clean doctor rescue snap rm kill'),
-        ('OTTER · 7. Сеть и сеанс', 'net wg ssh privacy wifi wvm bt vol ip ports ol sl timer po'),
-        ('OTTER · 8. Учёба','re focus study learn'),
-    ]
+    # Use the menu sections as the single source of command groups.
+    import re
+    raw = (HOME/'.config/otter-launcher/config.toml').read_text()
+    categories = []
+    for title, block in re.findall(r'^# ([^\n]+)\n(?=\[\[modules\]\])([\s\S]*?)(?=^# [^\n]+\n\[\[modules\]\]|\Z)',raw,re.M):
+        names = [m['prefix'] for m in tomllib.loads(block)['modules'] if m['prefix'] in modules]
+        if names:
+            categories.append((f'OTTER · {len(categories)+1}. {title}', ' '.join(names)))
     groups = []
     for title, names in categories:
         rows = [[name, modules.pop(name)] for name in names.split() if name in modules]

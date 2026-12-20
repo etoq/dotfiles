@@ -1,11 +1,12 @@
 window.deck { background: #080D10; color: #C5D6D8; border: 1px solid #0ABAB5; border-radius: 10px; font-family: 'Noto Sans'; font-size: 11pt; }
-.deck button { background: #101B20; color: #C5D6D8; border: 1px solid #183039; border-radius: 8px; padding: 8px; box-shadow: none; text-shadow: none; }
+.deck button { background: #101B20; color: #C5D6D8; border: 1px solid #183039; border-radius: 8px; padding: 5px 10px; box-shadow: none; text-shadow: none; }
 .deck button:hover, .deck button:focus { background: #183039; border-color: #0ABAB5; color: #A3F0E7; }
 .deck .hero { color: #4DDDD5; font-weight: bold; font-size: 18px; }
 .deck .subtitle { color: #7E999F; font-size: 10pt; }
 .deck .section { color: #0ABAB5; font-size: 10pt; letter-spacing: 1px; }
 .deck .tile { padding: 12px; }
 .deck .icon { color: #0ABAB5; font-size: 23px; }
+.deck .caption .tool-title { font-size: 10.5pt; }
 .deck .tool-title { color: #A3F0E7; font-weight: bold; }
 .deck .description { color: #7E999F; font-size: 10pt; }
 .deck .power { color: #D8B77B; }
@@ -13,13 +14,27 @@ window.deck { background: #080D10; color: #C5D6D8; border: 1px solid #0ABAB5; bo
 .deck entry:focus { border-color: #0ABAB5; }
 .deck entry selection { background: #0ABAB5; color: #080D10; }
 
-.deck .controls { background: #101B20; border: 1px solid #183039; border-radius: 8px; padding: 12px; }
-.deck scale trough { background: #183039; min-height: 5px; border-radius: 4px; }
-.deck scale highlight { background: #0ABAB5; border-radius: 4px; }
+.deck .controls { background: #101B20; border: 1px solid #183039; border-radius: 8px; padding: 13px 15px; }
+.deck scale trough { background: #183039; min-height: 5px; border-radius: 4px; border: none; box-shadow: none; }
+.deck scale highlight { border: none; box-shadow: none; background: #0ABAB5; border-radius: 4px; }
 .deck scale slider { background: #4DDDD5; border: none; box-shadow: none; min-height: 13px; min-width: 13px; border-radius: 12px; }
 
-.deck combobox button { padding: 6px 10px; }
+.deck combobox button { padding: 4px 10px; }
 .deck scrollbar trough { background: #080D10; }
 .deck scrollbar slider { background: #183039; border-radius: 5px; min-width: 5px; }
 
 .deck button.audio-mode { padding: 5px 10px; font-size: 10pt; color: #4DDDD5; }
+
+.deck .caption image { color: #4DDDD5; }
+.deck .percent { font: 10.5pt 'JetBrainsMono Nerd Font'; color: #DFE9E9; }
+.deck scale { padding: 6px; }
+.deck separator { background: #21414B; min-height: 1px; margin: 5px 0; }
+.deck .status-caption image { color: #7E999F; }
+.deck .status-label { font-weight: 600; font-size: 10pt; color: #A3F0E7; }
+.deck .status-value { font-size: 10pt; color: #C5D6D8; }
+.deck .status-extra { font-size: 10pt; color: #C5D6D8; }
+.deck .warn image, .deck .warn .status-extra { color: #D8B77B; }
+.deck button.theme { min-width: 98px; }
+.deck button.theme.selected:disabled, .deck button.theme.selected:disabled label {
+ color: #A3F0E7; background: #183039; border-color: #0ABAB5; opacity: 1;
+}

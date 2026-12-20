@@ -29,6 +29,27 @@ def remaining(command, label):
         print('Проверить не удалось: ' + str(error))
 
 
+def verdict(checks):
+    # Unknown checks and routine pending reboots must both stay visible.
+    bad=[];pending=[];unverified=[]
+    for item in checks:
+        status=item.get('status')
+        if status=='ok':continue
+        name=item.get('name','?')
+        if item.get('reboot_suggested') or (name=='Работающее ядро' and status=='attention'):
+            pending.append(name)
+        elif status=='unverified':
+            unverified.append(name)
+        else:
+            bad.append(name)
+    if not checks:unverified.append('нет данных')
+    lines=[]
+    if bad:lines.append('Требуют проверки · '+', '.join(bad))
+    if unverified:lines.append('Не проверено · '+', '.join(unverified))
+    if pending:lines.append('Изменения ждут перезагрузки · '+', '.join(pending))
+    return lines, 1 if bad else 2 if unverified else 0
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('mode', choices=('pacman', 'yay'))
@@ -71,7 +92,8 @@ def main():
         lines += [f'  − {name} {before[name]}' for name in removed]
         summary = '\n'.join(lines)
         print('\n' + summary, flush=True)
-        (state / 'last-summary.txt').write_text(summary + '\n')
+        package_code = code
+        notes=[]
         remaining(['pacman', '-Qu'], 'Остались обновления из системных репозиториев:')
         remaining(['yay', '-Qua'], 'Остались обновления AUR:')
         print('\nОставшиеся пакеты могли быть исключены или не установиться; точная причина указана выше в журнале.')
@@ -81,23 +103,34 @@ def main():
         if graphics:
             print('ВНИМАНИЕ · проверь графику до перезагрузки')
             code = code or graphics
+            notes.append('Проверь Xorg, драйвер и комплект восстановления.')
         if args.verify:
             print('\nПроверка после транзакции (может потребоваться пароль sudo):', flush=True)
             checker = Path.home()/'.local/bin/workstation-tools'
             check = sp.run([str(checker), 'post-update', '--admin'], stdout=sp.PIPE, text=True)
             try:
                 checks = json.loads(check.stdout)
-                if check.returncode or any(item.get('status') in ('fail','failed','error') for item in checks):
-                    code = code or 1
+                if not isinstance(checks,list) or not all(isinstance(item,dict) for item in checks):
+                    raise ValueError('Некорректный отчёт')
+                detail, result = verdict(checks)
+                notes.extend(detail)
+                if check.returncode:notes.append('Диагностика завершилась с ошибкой.')
+                code = code or result or check.returncode
                 for item in checks:
                     print(f"{item.get('status', '?').upper()}: {item.get('name', '?')}")
                     if item.get('status') != 'ok': print(item.get('output') or item.get('error') or '')
             except ValueError:
-                code = code or 1
+                code = code or 2
+                notes.append('Отчёт проверки не прочитан.')
                 print(check.stdout, flush=True)
             (state/'post-update.json').write_text(check.stdout)
             print('Результаты проверок: '+str(state/'post-update.json'))
             print('Перезагрузка автоматически не выполняется. После обновления ядра загружай Linux LTS.')
+        message = ['Пакеты · '+('ошибка' if package_code else 'успешно')]
+        message.extend(notes or [('Проверки пройдены' if args.verify else 'Полная проверка не запускалась')])
+        if code:message.append('До перезагрузки проверь сообщения выше.')
+        print('\n'+'\n'.join(message))
+        (state / 'last-summary.txt').write_text(summary+'\n\n'+'\n'.join(message)+'\n')
         input('Enter — закрыть…')
         return code
 

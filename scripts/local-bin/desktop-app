@@ -10,6 +10,7 @@ import re
 import subprocess as sp
 import sys
 import time
+from uuid import UUID
 
 HOME = Path.home()
 LAUNCH = {'yandex-music': ['/usr/bin/yandex-music'], 'chatgpt': ['/usr/bin/chatgpt'], 'discord': ['/usr/bin/discord'], 'localsend': ['/usr/bin/localsend'], 'throne': ['/usr/bin/throne']}
@@ -226,7 +227,9 @@ def ensure_gui_service(name):
     return action
 
 
-def open_app(app):
+def open_app(app, thread=None):
+    if thread is not None and (app != 'chatgpt' or not isinstance(thread, UUID)):
+        raise ValueError('Диалог Codex доступен только в ChatGPT.')
     runtime = Path(os.environ.get('XDG_RUNTIME_DIR', HOME / '.cache')) / 'desktop-app'
     runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (runtime / (app + '.lock')).open('w') as lock:
@@ -235,7 +238,7 @@ def open_app(app):
         except BlockingIOError:
             return
         existing = managed_windows(app)
-        if existing:
+        if existing and thread is None:
             activate(existing[0]['window'])
             return
         if app == 'throne':
@@ -256,8 +259,13 @@ def open_app(app):
         state.mkdir(mode=0o700, parents=True, exist_ok=True)
         restored = app == 'localsend' and activate_localsend()
         if not restored:
+            # ChatGPT forwards the course URI to its running instance, even
+            # when the window is already visible on another workspace.
+            argv = LAUNCH[app]
+            if thread is not None:
+                argv = [*argv, f'codex://threads/{thread}']
             with (state / (app + '.log')).open('ab') as log:
-                sp.Popen(LAUNCH[app], stdin=sp.DEVNULL, stdout=log, stderr=log,
+                sp.Popen(argv, stdin=sp.DEVNULL, stdout=log, stderr=log,
                          start_new_session=True)
         # Repeated hotkeys while startup is in progress never spawn another app.
         deadline = time.monotonic() + 12
@@ -276,13 +284,14 @@ def main():
     commands = parser.add_subparsers(dest='command', required=True)
     cmd = commands.add_parser('open')
     cmd.add_argument('app', choices=LAUNCH)
+    cmd.add_argument('--thread', type=UUID, help='Локальный диалог Codex в ChatGPT Desktop')
     service = commands.add_parser('ensure-service')
     service.add_argument('app', choices=SERVICES)
     args = parser.parse_args()
     if args.command == 'ensure-service':
         ensure_gui_service(args.app)
     else:
-        open_app(args.app)
+        open_app(args.app,args.thread)
 
 
 if __name__ == '__main__':

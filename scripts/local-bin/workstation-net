@@ -1,0 +1,69 @@
+#!/usr/bin/python
+"""Test one HTTPS request at a time. Only status and timing leave this process."""
+import re
+import subprocess as sp
+import time
+from pathlib import Path
+
+LOG = Path.home()/'.config/Throne/config/logs/throne.log'
+STREAM = re.compile(r'\[(\d+)\s+[^\]]+\]\s+(inbound/tun\[[^\]]+\]|outbound/[^\[]+\[proxy\]):\s+(.+)')
+
+def via_tun(text,port):
+    starts=set()
+    proxied=set()
+    if not port.isdecimal() or not 0<int(port)<65536:return False
+    for line in text.splitlines():
+        match=STREAM.search(line)
+        if not match:continue
+        ident,action,description=match.groups()
+        if action.startswith('inbound/tun') and re.search(r'connection from \S+:'+port+r'(?!\d)',description):
+            starts.add(ident)
+        if action.startswith('outbound/') and re.search(r'connection to \S+:443(?!\d)',description):
+            proxied.add(ident)
+    return bool(starts & proxied)
+
+def probe(proxy):
+    if not proxy:
+        try:initial=LOG.stat()
+        except OSError:initial=None
+    args=['--noproxy','','--proxy','socks5h://127.0.0.1:2080'] if proxy else ['--noproxy','*']
+    proc=sp.run(['curl','-q','-sI','--max-time','15',*args,'-o','/dev/null','-w','%{http_code} %{time_total} %{local_port}','https://example.com'],
+                capture_output=True,text=True,timeout=20)
+    fields=proc.stdout.strip().split()
+    if proc.returncode or len(fields)!=3:
+        print('Запрос не прошёл · код curl',proc.returncode)
+        return False
+    status,seconds,port=fields
+    print(f'HTTP {status} · {seconds} с')
+    if not proxy:
+        if initial:
+            recent=""
+            for _ in range(8):
+                try:
+                    if LOG.stat().st_ino!=initial.st_ino:break
+                    with LOG.open('rb') as log:
+                        log.seek(initial.st_size)
+                        recent=log.read(2000000).decode('utf-8','replace')
+                    if via_tun(recent,port):
+                        print('Журнал Throne · TUN → proxy подтверждено для этого запроса')
+                        break
+                except OSError:break
+                time.sleep(.25)
+            else:
+                print('В свежих строках нет связки TUN и proxy для этого запроса.')
+                return False
+            if not via_tun(recent,port):
+                print('Журнал сменился или недоступен · путь не подтверждён')
+                return False
+        else:
+            print('Нет журнала · путь TUN не подтверждён')
+            return False
+    return status.startswith(('2','3'))
+
+if __name__=='__main__':
+    print('DNS example.com ·','OK' if sp.call(['getent','ahostsv4','example.com'],stdout=sp.DEVNULL)==0 else 'ошибка')
+    results=[]
+    for title,mode in [('Системный маршрут',False),('Throne Mixed',True)]:
+        print(title,flush=True)
+        results.append(probe(mode))
+    raise SystemExit(0 if all(results) else 1)

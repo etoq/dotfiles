@@ -32,7 +32,7 @@ elif run(['pgrep','-u',str(os.getuid()),'-x','bspwm'],optional=True):
 for key,value in [('gtk-theme','Adwaita-dark' if mode == 'mono' else 'Black-Tiffany'),('icon-theme','Papirus-Dark'),('cursor-theme','Adwaita'),('color-scheme','prefer-dark')]:
     run(['gsettings','set','org.gnome.desktop.interface',key,value])
 run(['pkill','-HUP','-u',str(os.getuid()),'-x','xsettingsd'],optional=True)
-run(['dunstctl','reload'],optional=True)
+if not run([str(H/'.local/bin/arch-actions'),'refresh-focus']): raise SystemExit(1)
 run(['pkill','-USR1','-u',str(os.getuid()),'-x','kitty'],optional=True)
 if not refresh_only:
     run(['pkill','-USR1','-u',str(os.getuid()),'-x','picom'],optional=True)

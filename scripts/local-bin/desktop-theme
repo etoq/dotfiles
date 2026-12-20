@@ -2,6 +2,7 @@
 """Switch application chrome between Black Tiffany and Black Silver."""
 import argparse
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -41,11 +42,10 @@ CHROME_FILES = (
     'configs/btop/themes/black-tiffany.theme',
     'configs/rofi/dracula.rasi', 'configs/rofi/catppuccin.rasi',
 )
-COLORS = {
-    '080d10': '090909', '101b20': '171717', '183039': '353535',
-    '21414b': '404040', '0abab5': 'e6e6e6', '4dddd5': 'ffffff',
-    'a3f0e7': 'f2f2f2', 'c5d6d8': 'e0e0e0', '7e999f': 'aaaaaa',
-}
+LINKS = STATE / 'active-links.json'
+TIFFANY = json.loads((REPO / 'configs/tiffany/palette.json').read_text())
+SILVER = json.loads((PALETTES / 'mono/palette.json').read_text())
+COLORS = {TIFFANY[key][1:].lower(): value[1:].lower() for key, value in SILVER.items()}
 
 
 def monochrome(text, *, fish=False):
@@ -94,47 +94,139 @@ def restore_text(path, before, after):
     return merged.stdout
 
 
-def switch_chrome(mode):
-    if mode == 'mono':
-        snapshot = {}
-        for relative in CHROME_FILES:
-            path = REPO / relative
-            if path.is_file():
-                before = path.read_text()
-                after = monochrome(before, fish=relative.endswith('/tiffany.fish'))
-                if relative == 'configs/flameshot/flameshot.ini':
-                    for line in before.splitlines():
-                        if line.startswith('drawColor='):
-                            after = after.replace(monochrome(line), line)
-                if relative == 'scripts/local-bin/tiffany-calculator':
-                    after = after.replace('Калькулятор · Black Tiffany', 'Калькулятор · Black Silver')
-                if relative == 'configs/fish/tiffany.fish':
-                    after += (PALETTES / 'mono/syntax.fish').read_text()
-                if relative == 'configs/nvim/colors/black-tiffany.lua':
-                    after += (PALETTES / 'mono/syntax.lua').read_text()
-                if before != after:
-                    snapshot[relative] = (before, after)
-        write_atomic(SNAPSHOT, json.dumps(snapshot, ensure_ascii=False))
-        edits = {REPO / relative: after for relative, (_, after) in snapshot.items()}
-    elif SNAPSHOT.exists():
-        snapshot = json.loads(SNAPSHOT.read_text())
-        edits = {REPO / relative: restore_text(REPO / relative, before, after)
-                 for relative, (before, after) in snapshot.items()}
-    else:
-        edits = {}
-    applied = {}
+def live_path(relative):
+    if relative == 'configs/Xresources':
+        return HOME / '.Xresources'
+    if relative.startswith('configs/'):
+        return CONFIG / relative.removeprefix('configs/')
+    if relative.startswith('scripts/local-bin/'):
+        return HOME / '.local/bin' / relative.removeprefix('scripts/local-bin/')
+    return HOME / 'bin' / relative.removeprefix('scripts/bin/')
+
+
+def render(relative, before):
+    after = monochrome(before, fish=relative.endswith('/tiffany.fish'))
+    if relative == 'configs/flameshot/flameshot.ini':
+        for line in before.splitlines():
+            if line.startswith('drawColor='):
+                after = after.replace(monochrome(line), line)
+    if relative == 'scripts/local-bin/tiffany-calculator':
+        after = after.replace('Калькулятор · Black Tiffany', 'Калькулятор · Black Silver')
+    if relative == 'configs/fish/tiffany.fish':
+        after += (PALETTES / 'mono/syntax.fish').read_text()
+    if relative == 'configs/nvim/colors/black-tiffany.lua':
+        after += (PALETTES / 'mono/syntax.lua').read_text()
+    return after
+
+
+def plan_links():
+    # Generate the Silver view outside Git. Only touch existing links into this repo.
+    root = Path(tempfile.mkdtemp(prefix='silver-view-', dir=STATE))
+    plan = {'root': str(root), 'links': [], 'hashes': {}}
+    for relative in CHROME_FILES:
+        source = REPO / relative
+        live = live_path(relative)
+        if not source.is_file():
+            continue
+        before = source.read_text()
+        after = render(relative, before)
+        if before == after:
+            continue
+        output = root / relative
+        directory = relative == 'configs/warpd/config' and live.parent.is_symlink()
+        link = live.parent if directory else live
+        original = source.parent if directory else source
+        if not link.is_symlink() or link.resolve() != original or link.parent.resolve().is_relative_to(REPO):
+            continue
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(after)
+        output.chmod(source.stat().st_mode & 0o777)
+        plan['hashes'][relative] = hashlib.sha256(output.read_bytes()).hexdigest()
+        if directory:
+            for sibling in source.parent.iterdir():
+                if sibling != source:
+                    (output.parent / sibling.name).symlink_to(sibling)
+        plan['links'].append([str(link), str(link.readlink()), str(output.parent if directory else output)])
+    # These helpers load their siblings via __file__.
+    for name in ('translate', 'tiffany-calculator'):
+        relative = 'scripts/local-bin/' + name
+        target = root / relative
+        if not target.exists() and (REPO / relative).is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.symlink_to(REPO / relative)
+    return plan
+
+
+def apply_links(plan, mode):
+    applied = []
     try:
-        for path, content in edits.items():
-            applied[path] = path.read_text()
-            write_atomic(path, content)
+        for path, original, generated in plan['links']:
+            live = Path(path)
+            old, new = (original, generated) if mode == 'mono' else (generated, original)
+            if live.is_symlink() and str(live.readlink()) == new:
+                continue
+            if not live.is_symlink() or str(live.readlink()) != old:
+                print(f'Сторонняя правка сохранена · {live}')
+                continue
+            with tempfile.TemporaryDirectory(dir=live.parent) as directory:
+                temp = Path(directory) / 'theme'
+                temp.symlink_to(new)
+                temp.replace(live)
+            applied.append((live, old))
         select(mode)
     except OSError:
-        for path, content in reversed(applied.items()):
-            write_atomic(path, content)
+        for live, old in reversed(applied):
+            with tempfile.TemporaryDirectory(dir=live.parent) as directory:
+                temp = Path(directory) / 'undo'
+                temp.symlink_to(old)
+                temp.replace(live)
         raise
-    if mode == 'tiffany':
-        SNAPSHOT.unlink(missing_ok=True)
 
+
+def release_view(plan):
+    root = Path(plan['root'])
+    if root.parent != STATE or not root.name.startswith('silver-view-') or root.is_symlink():
+        return
+    for item, digest in plan['hashes'].items():
+        out = root / item
+        if not out.is_file() or out.is_symlink() or hashlib.sha256(out.read_bytes()).hexdigest() != digest:
+            print(f'Изменённая версия Black Silver оставлена в {root}')
+            return
+    # Remove only generated files and links. Keep any foreign files.
+    for path in sorted(root.rglob('*'), reverse=True):
+        if path.is_symlink() or str(path.relative_to(root)) in plan['hashes']:
+            path.unlink()
+        elif path.is_dir():
+            try:
+                path.rmdir()
+            except OSError:
+                pass
+    if root.is_dir() and not any(root.iterdir()):
+        root.rmdir()
+
+
+def switch_chrome(mode):
+    # Older installations may still have an in-place monochrome snapshot.
+    if SNAPSHOT.exists():
+        if mode == 'mono':
+            raise SystemExit('Сначала верни Black Tiffany для восстановления старого снимка.')
+        snapshot = json.loads(SNAPSHOT.read_text())
+        edits = {REPO / relative: restore_text(REPO / relative, before, after)
+                 for relative, (before, after) in snapshot.items() if relative in CHROME_FILES}
+        for path, content in edits.items():
+            write_atomic(path, content)
+        SNAPSHOT.unlink()
+    if LINKS.exists():
+        plan = json.loads(LINKS.read_text())
+        apply_links(plan, 'tiffany')
+        LINKS.unlink()
+        release_view(plan)
+    if mode == 'mono':
+        plan = plan_links()
+        write_atomic(LINKS, json.dumps(plan, ensure_ascii=False))
+        apply_links(plan, mode)
+    else:
+        select(mode)
 
 
 def current_mode():
@@ -274,10 +366,6 @@ def main():
     if action == 'status':
         print(mode)
         return
-    if action == 'init':
-        select(mode)
-        sync_ayugram(mode)
-        return
     if action == 'sync-ghidra':
         sync_ghidra(mode)
         return
@@ -285,8 +373,15 @@ def main():
     with (STATE / 'switch.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         previous = current_mode()
+        if action == 'init':
+            if previous == 'mono' and not SNAPSHOT.exists():
+                switch_chrome(previous)
+            else:
+                select(previous)
+            sync_ayugram(previous)
+            return
         mode = ('mono' if previous == 'tiffany' else 'tiffany') if action == 'toggle' else action
-        if mode != previous or (mode == 'tiffany' and SNAPSHOT.exists()):
+        if mode != previous or LINKS.exists() or SNAPSHOT.exists() or mode == 'mono':
             switch_chrome(mode)
         sync_ayugram(mode)
         sync_obsidian(mode)

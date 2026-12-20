@@ -1,56 +1,79 @@
 [global]
   monitor = 0
   follow = mouse
-  shrink = no
-  padding = 12
-  horizontal_padding = 12
-
-  offset = 16x60
+  width = (300, 410)
+  height = (56, 168)
+  notification_limit = 4
   origin = top-right
-
+  offset = (18, 58)
+  gap_size = 7
+  padding = 12
+  horizontal_padding = 15
   frame_width = 1
-  separator_height = 2
-  frame_color = "#101B20"
-  separator_color = "#101B20"
-
-  sort = no
-  font = Noto Sans 11
-  markup = full
+  frame_color = "#183039"
+  separator_height = 1
+  separator_color = "#183039"
+  corner_radius = 10
+  font = Noto Sans 10.5
+  line_height = 2
   format = "<b>%s</b>\n%b"
+  markup = full
   alignment = left
-  show_age_threshold = 60
+  vertical_alignment = center
   word_wrap = yes
+  ellipsize = end
   ignore_newline = no
+  show_age_threshold = 60
   stack_duplicates = true
   hide_duplicate_count = no
   show_indicators = yes
-
   icon_position = left
-  max_icon_size = 32            # Размер иконки уменьшен с 60 до 32
+  min_icon_size = 22
+  max_icon_size = 30
+  enable_recursive_icon_lookup = true
+  icon_theme = Papirus-Dark, Adwaita, hicolor
   sticky_history = no
   history_length = 50
   title = Dunst
   class = Dunst
-  corner_radius = 10
-
   mouse_left_click = close_current
   mouse_middle_click = do_action
   mouse_right_click = close_all
 
 [urgency_low]
   background = "#101B20"
-  frame_color = "#0ABAB5"
+  frame_color = "#183039"
   foreground = "#C5D6D8"
-  timeout = 5
+  timeout = 4
 
 [urgency_normal]
   background = "#101B20"
   frame_color = "#0ABAB5"
-  foreground = "#C5D6D8"
-  timeout = 5
+  foreground = "#DFE9E9"
+  highlight = "#4DDDD5"
+  timeout = 6
 
 [urgency_critical]
   background = "#101B20"
   frame_color = "#DE7C86"
-  foreground = "#C5D6D8"
+  foreground = "#DFE9E9"
   timeout = 0
+
+[study]
+  appname = Study
+  default_icon = alarm-clock
+  set_stack_tag = study-timer
+
+[workstation]
+  appname = Workspace
+  default_icon = preferences-system
+  set_stack_tag = workspace-status
+
+[backup]
+  appname = "Резервирование"
+  default_icon = drive-harddisk
+  set_stack_tag = backup-result
+
+[throne]
+  appname = Throne
+  default_icon = network-vpn

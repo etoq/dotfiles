@@ -1,0 +1,341 @@
+#!/usr/bin/python
+"""Optional local GTK study view. No writes to notebooks, study DB or lesson state."""
+import datetime as dt
+import json
+import os
+from pathlib import Path
+import sqlite3
+import subprocess as sp
+import sys
+from urllib.parse import quote, urlencode
+from uuid import UUID
+
+HOME = Path.home()
+REPO = Path(__file__).resolve().parents[2]
+VAULT = HOME / 'Documents/obsidian'
+STATE = Path(os.environ.get('XDG_STATE_HOME') or HOME/'.local/state')
+RUN = Path(os.environ.get('XDG_RUNTIME_DIR', f'/run/user/{os.getuid()}'))
+BIN = HOME/'.local/bin'
+CONFIG = Path(os.environ.get('XDG_CONFIG_HOME') or HOME/'.config')
+COURSES = {'linux-re':'Linux RE','english':'English','psychology':'Психология'}
+ART = {'linux-re':'study', 'english':'notes', 'psychology':'detective'}
+DAY = ('Пн','Вт','Ср','Чт','Пт','Сб','Вс')
+
+
+def read_json(path):
+    try:
+        obj = json.loads(path.read_text())
+        return obj if isinstance(obj,dict) else {}
+    except (ValueError,OSError):
+        return {}
+
+
+def text(value):
+    return ' '.join(value.split()) if isinstance(value,str) else ''
+
+
+def session(course):
+    root = HOME/'learning'/course
+    data = read_json(root/'.concept-loom/sessions'/(course+'.json'))
+    if data.get('sessionId') != course:
+        return {}
+    now = dt.datetime.now().astimezone()
+    due = []
+    evidence = data.get('evidence') or {}
+    concepts=data.get('concepts')
+    for item in (concepts if isinstance(concepts,dict) else {}).values():
+        try:
+            record = evidence[item['evidenceKey']]
+            when = dt.datetime.fromisoformat(record['reviewAfter']).astimezone()
+            if when <= now and text(item['name']):
+                due.append((when,text(item['name'])))
+        except (KeyError,TypeError,ValueError):
+            continue
+    try:
+        stamp = dt.datetime.fromisoformat(data['updatedAt']).astimezone().strftime('%d.%m.%Y   %H:%M')
+    except (KeyError,ValueError,TypeError):
+        stamp = ''
+    return {'topic':text(data.get('topic')), 'saved':stamp,
+            'current':text(data.get('currentStep')), 'next':text(data.get('nextStep')),
+            'review':min(due)[1] if due else ''}
+
+
+def last_note():
+    workspace = read_json(VAULT/'.obsidian/workspace.json')
+    files = workspace.get('lastOpenFiles',[])
+    if not isinstance(files,list):return None
+    # Prefer the last active Markdown leaf when the vault is still open.
+    def active(node):
+        if not isinstance(node,dict):return None
+        if node.get('type')=='leaf' and node.get('id')==workspace.get('active'):
+            state = node.get('state',{})
+            if state.get('type')=='markdown':
+                return state.get('state',{}).get('file')
+        for child in node.get('children',[]):
+            path = active(child)
+            if path:return path
+    for item in [active(workspace.get('main'))]+files:
+        if not isinstance(item,str) or not item.endswith('.md') or Path(item).is_absolute():continue
+        path = VAULT/item
+        try:
+            if path.resolve().is_relative_to(VAULT.resolve()) and path.is_file():return item
+        except OSError:pass
+    return None
+
+
+def activity():
+    today = dt.date.today()
+    days = [today-dt.timedelta(days=i) for i in reversed(range(7))]
+    bounds = [dt.datetime.combine(d,dt.time()).timestamp() for d in days+[today+dt.timedelta(days=1)]]
+    minutes = [0.0]*7
+    now = dt.datetime.now().timestamp()
+    try:
+        db = sqlite3.connect((STATE/'study/activity.sqlite3').as_uri()+'?mode=ro',uri=True,timeout=.15)
+        try:
+            for a,b in db.execute("SELECT start,end FROM timer_intervals WHERE kind='work' AND end>? AND start<?",(bounds[0],now)):
+                for i in range(7):
+                    minutes[i] += max(0,min(b,bounds[i+1],now)-max(a,bounds[i]))/60
+        finally:db.close()
+    except sqlite3.Error:return None
+    return list(zip(days,minutes))
+
+
+def chat_id(course):
+    """Only accept local thread IDs. Never send a prompt or invoke the CLI."""
+    ident = read_json(CONFIG / 'study-hub/threads.json').get(course)
+    if isinstance(ident, str):
+        try:
+            thread = UUID(ident)
+        except ValueError:
+            pass
+        else:
+            if str(thread) == ident.lower():
+                return str(thread)
+    return None
+
+
+def chat_command(course):
+    thread = chat_id(course)
+    args = [BIN / 'desktop-app', 'open', 'chatgpt']
+    return args + ['--thread',thread] if thread else args
+
+
+def check():
+    for key in COURSES:
+        row = session(key)
+        print(key,'· тема',bool(row.get('topic')),'· следующий шаг',bool(row.get('next')),
+              '· повторение',bool(row.get('review')), '· чат',bool(chat_id(key)))
+    print('Obsidian',bool(last_note()),'· статистика',bool(activity()))
+
+
+if __name__=='__main__' and len(sys.argv)>1:
+    import argparse
+    parser = argparse.ArgumentParser(description='Центр обучения')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--check', action='store_true')
+    mode.add_argument('--chat', choices=COURSES, help='Открыть диалог курса в ChatGPT Desktop')
+    options = parser.parse_args()
+    if options.check:
+        check()
+        sys.exit()
+    if options.chat:
+        command = chat_command(options.chat)
+        os.execv(command[0],command)
+
+import gi
+gi.require_version('Gtk','3.0')
+gi.require_version('Gdk','3.0')
+from gi.repository import Gdk,GdkPixbuf,Gio,GLib,Gtk,Pango
+
+STYLE = """
+.hub { background: @background; border: 1px solid @border; border-radius: 12px; }
+.hub * { font: 11pt "Noto Sans"; text-shadow: none; }
+.hub label { color: @foreground; }
+.hub .title { color: @bright; font-size: 15pt; font-weight: bold; }
+.hub .topic { color: @bright; font-size: 16pt; font-weight: bold; }
+.hub .quiet { font-size: 10pt; color: @muted; }
+.hub .link { color: @cyan; font-weight: 600; }
+.hub .stage { background: @surface; border-radius: 10px; padding: 18px; }
+.hub .task { border-left: 2px solid @accent; padding-left: 12px; }
+.hub .timer { color: @mint; font: bold 15pt "JetBrainsMono Nerd Font"; }
+.hub button { padding: 6px 12px; min-height: 20px; border-radius: 7px; border: 1px solid @border;
+              background: @surface; box-shadow: none; }
+.hub button:hover { background: @hover; }
+.hub button:focus { border-color: @cyan; }
+.hub button.choice { border-color: @accent; background: @border; }
+.hub button.choice label { color: @mint; font-weight: bold; }
+.hub button.go { background: @accent; border-color: @accent; }
+.hub button.go label { color: @background; font-weight: bold; }
+.hub button.go:hover { background: @cyan; }
+.hub button.go:focus { border-color: @bright; }
+.hub button.flat { border: none; background: transparent; padding: 2px 5px; }
+.hub button.flat label { color: @muted; }
+.hub button.flat:hover label { color: @bright; }
+.hub .bar { background: @accent; border-radius: 3px; }
+.hub .empty { background: @border; border-radius: 1px; }
+.hub .sep { background: @border; }
+"""
+
+
+def style(w,name):
+    if name:w.get_style_context().add_class(name)
+    return w
+
+
+def box(vertical=False,gap=8,name=''):
+    return style(Gtk.Box(orientation=Gtk.Orientation.VERTICAL if vertical else Gtk.Orientation.HORIZONTAL,spacing=gap),name)
+
+
+def put(parent,child,stretch=False):
+    parent.pack_start(child,stretch,stretch,0)
+    return child
+
+
+def label(content,name='',width=0,lines=0,align=0):
+    item = style(Gtk.Label(label=content,xalign=align),name)
+    if width:
+        item.set_max_width_chars(width)
+        item.set_line_wrap(True)
+        item.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        item.set_ellipsize(Pango.EllipsizeMode.END)
+        if lines:item.set_lines(lines)
+        item.set_tooltip_text(content)
+    return item
+
+
+def button(name,action,css=''):
+    item = style(Gtk.Button(label=name),css)
+    item.connect('clicked',lambda _:action())
+    return item
+
+
+class Hub(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id='local.workstation.StudyHub',flags=Gio.ApplicationFlags.FLAGS_NONE)
+        self.course='linux-re'
+        self.win=None
+
+    def do_activate(self):
+        if not self.win:
+            self.win=Gtk.ApplicationWindow(application=self,title='Центр обучения',resizable=False,decorated=False)
+            self.win.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+            self.win.set_position(Gtk.WindowPosition.CENTER)
+            style(self.win,'hub')
+            self.win.connect('key-press-event',self.key)
+            self.css=Gtk.CssProvider()
+            Gtk.StyleContext.add_provider_for_screen(self.win.get_screen(),self.css,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.draw()
+        self.win.present()
+
+    def show_course(self,name):
+        self.course=name
+        self.draw()
+
+    def draw(self):
+        old=self.win.get_child()
+        if old:old.destroy()
+        mode='mono' if (CONFIG/'desktop-theme/current').resolve().name=='mono' else 'tiffany'
+        palette = read_json(REPO/'configs/tiffany/palette.json')
+        if mode=='mono':palette.update(read_json(REPO/'configs/desktop-theme/mono/palette.json'))
+        css=STYLE
+        for k,v in palette.items():css=css.replace('@'+k,v)
+        self.css.load_from_data(css.encode())
+        data=session(self.course)
+        root=box(True,15)
+        root.set_border_width(20)
+        self.win.add(root)
+        header=put(root,box(False,7))
+        put(header,label('Центр обучения','title'),True)
+        for number,(key,name) in enumerate(COURSES.items(),1):
+            put(header,button(f'{number}   {name}',lambda key=key:self.show_course(key),
+                              'choice' if key==self.course else ''))
+        put(header,button('Esc  ×',self.quit,'flat'))
+        row=put(root,box(False,20))
+        main=put(row,box(True,11,'stage'),True)
+        main.set_size_request(436,-1)
+        put(main,label('ConceptLoom     '+data.get('saved',''),'quiet'))
+        put(main,label(data.get('topic') or 'Нет сохранённого занятия','topic',35,3))
+        put(main,label(data.get('current') or 'Данные сессии пока недоступны.','',48,5))
+        task=put(main,box(True,4,'task'))
+        put(task,label('Следующий шаг','link'))
+        put(task,label(data.get('next') or 'Выбери занятие в ChatGPT.','',46,7))
+        put(main,box(),True)
+        go=put(main,button('Продолжить в ChatGPT     ↵',self.launch,'go'))
+        if not chat_id(self.course):
+            go.set_tooltip_text('Открыть ChatGPT и выбрать диалог')
+        side=put(row,box(True,8))
+        side.set_size_request(240,-1)
+        art=REPO/'configs/desktop-theme'/mode/'dolphins'/(ART[self.course]+'.png')
+        if art.is_file():
+            img=GdkPixbuf.Pixbuf.new_from_file_at_scale(str(art),238,116,False)
+            put(side,Gtk.Image.new_from_pixbuf(img))
+        put(side,label('К повторению','link'))
+        put(side,label(data.get('review') or 'На сегодня нет предложений','',26,3))
+        put(side,box(),True)
+        put(side,label('Работа за 7 дней · все занятия','quiet'))
+        days=activity()
+        total=round(sum(v for _,v in days)) if days else 0
+        put(side,label((f'{total//60} ч {total%60:02} мин' if total>=60 else f'{total} мин') if days else 'Нет данных','timer'))
+        if days:
+            chart=put(side,box(False,6))
+            chart.set_homogeneous(True)
+            top=max(1,max(v for _,v in days))
+            for date,amount in days:
+                col=put(chart,box(True,4),True)
+                col.set_tooltip_text(f'{date:%d.%m} · {amount:.0f} мин')
+                area=put(col,box(True,0))
+                area.set_size_request(-1,30)
+                mark=box(name='bar' if amount>0 else 'empty')
+                mark.set_size_request(-1,max(2,round(amount*30/top)))
+                area.pack_end(mark,False,False,0)
+                put(col,label(DAY[date.weekday()],'quiet',align=.5))
+        self.note=last_note()
+        bottom=put(root,box(False,9))
+        nb=put(bottom,button('O  Obsidian',self.open_note))
+        nb.set_tooltip_text(self.note or 'Открыть Obsidian')
+        put(bottom,label(Path(self.note).stem if self.note else 'Мои заметки','quiet',25,1),True)
+        put(bottom,button('T  Таймер',lambda:self.spawn(['kitty','--class','otter-tools','-e',BIN/'study'])))
+        focused=(RUN/'study-quiet').exists()
+        put(bottom,button('F  Фокус'+('  ✓' if focused else ''),self.focus,'choice' if focused else ''))
+        put(bottom,button('↻',self.draw)).set_tooltip_text('R   Обновить данные')
+        self.win.show_all()
+        go.grab_focus()
+        self.win.resize(1,1)
+
+    def focus(self):
+        if sp.call([BIN/'arch-actions','focus']):
+            sp.run(['notify-send','Учёба','Проверь состояние Dunst'])
+        self.draw()
+
+    def spawn(self,args):
+        try:sp.Popen(args,stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL,start_new_session=True)
+        except OSError:
+            sp.run(['notify-send','Учёба','Приложение недоступно'])
+            return
+        self.quit()
+
+    def open_note(self):
+        if self.note:
+            url='obsidian://open?'+urlencode({'vault':VAULT.name,'file':self.note},quote_via=quote)
+            self.spawn(['xdg-open',url])
+        else:self.spawn(['obsidian'])
+
+    def launch(self):
+        self.spawn(chat_command(self.course))
+
+    def key(self,_,event):
+        if event.state & (Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.MOD1_MASK | Gdk.ModifierType.SUPER_MASK):return False
+        if event.keyval==Gdk.KEY_Escape:self.quit();return True
+        ch=chr(Gdk.keyval_to_unicode(event.keyval)).lower()
+        if ch in '123':
+            self.show_course(list(COURSES)[int(ch)-1])
+            return True
+        if ch in ('f','а'):self.focus();return True
+        if ch in ('o','щ'):self.open_note();return True
+        if ch in ('t','е'):self.spawn(['kitty','--class','otter-tools','-e',BIN/'study']);return True
+        if ch in ('r','к'):self.draw();return True
+        return False
+
+
+if __name__=='__main__':
+    raise SystemExit(Hub().run(sys.argv))

@@ -1,6 +1,6 @@
 #!/usr/bin/python
 """Keyboard actions for Awesome. Never start VMs or submit user text to search."""
-import difflib, json, os, subprocess as sp, sys, tomllib
+import fcntl, json, os, subprocess as sp, sys, tempfile
 from pathlib import Path
 home=Path.home()
 run=Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))
@@ -24,14 +24,85 @@ def check():
     pins=set(out('pacman-conf','IgnorePkg').split())
     missing=set(packages)-pins
     if missing:print('Нет закрепления',*sorted(missing))
-    versions=out('pacman','-Q','xorg-server','nvidia-580xx-dkms')
+    versions=out('pacman','-Q','xorg-server','xorg-server-devel','nvidia-580xx-dkms','nvidia-580xx-utils')
     print(versions)
     print('Предлагаемые версии по локальной базе')
     for line in out('pacman','-Qu').splitlines():
         if line.split()[0] in packages or 'nvidia' in line:print(line)
-    compatible='xorg-server 21.1.26-' in versions and 'nvidia-580xx-dkms 580.' in versions
-    if not compatible:print('Сочетание версий выходит за пределы проверенного комплекта.')
+    installed=dict(line.split(maxsplit=1) for line in versions.splitlines() if ' ' in line)
+    pc=Path('/usr/lib/pkgconfig/xorg-server.pc')
+    fields=dict(line.split('=',1) for line in pc.read_text().splitlines() if '=' in line) if pc.is_file() else {}
+    abi=fields.get('abi_videodrv','?')
+    version=installed.get('xorg-server','')
+    module=installed.get('nvidia-580xx-dkms','').rsplit('-',1)[0]
+    driver=installed.get('nvidia-580xx-utils','').rsplit('-',1)[0]
+    print(f'Видео ABI {abi} · NVIDIA {driver or "?"}')
+    compatible=(version==installed.get('xorg-server-devel') and version.startswith('21.1.26-')
+                and abi=='25.2' and driver==module and driver.startswith('580.')
+                and Path('/usr/lib/xorg/modules/drivers/nvidia_drv.so').is_file())
+    if not compatible:print('Совместимость вне проверенной связки. Проверь сервер и драйвер до перезагрузки.')
     return 0 if ok and not missing and compatible else 1
+
+
+def focus(refresh):
+    # Rebuild from the active theme. A marker is published only after Dunst accepts it.
+    os.umask(0o077)
+    flag=run/'study-quiet'
+    base=home/'.config/dunst/dunstrc'
+    with (run/'study-quiet.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        enabled=flag.exists() if refresh else not flag.exists()
+        if enabled:
+            rules=base.read_text()
+            for i,app in enumerate(['Discord','discord','AyuGram','Telegram Desktop','Telegram','org.telegram.desktop']):
+                rules+=f'\n[quiet-{i}]\nappname = "{app}"\nskip_display = true\n'
+            profile = run/'study-quiet.conf'
+            with tempfile.TemporaryDirectory(dir=run,prefix='focus-') as directory:
+                staged = Path(directory)/'dunstrc'
+                staged.write_text(rules)
+                staged.replace(profile)
+            sp.run(['dunstctl','reload',profile],check=True)
+            flag.touch(mode=0o600)
+        else:
+            sp.run(['dunstctl','reload',base],check=True)
+            flag.unlink(missing_ok=True)
+        if not refresh:
+            notify('Фокус · таймер скрыт, чаты приглушены' if enabled else 'Обычный режим')
+
+
+def system_menu():
+    actions={
+        '1': ('Сводка', [tools/'syshealth']),
+        '2': ('Диагностика и службы', [sys.argv[0],'doctor']),
+        '3': ('Журнал ошибок', [tools/'workstation-tools','errors','--ui']),
+        '4': ('Прогноз размера копии Proton', [tools/'workstation-backup','--forecast']),
+        '5': ('Проверка после обновления', [tools/'workstation-tools','post-update','--admin','--ui']),
+        '6': ('Профили питания', [tools/'workstation-power']),
+        '7': ('Проверить комплект Xorg', [sys.argv[0],'rescue']),
+        '8': ('Снимки экрана', ['xdg-open',home/'Images/screenshots']),
+    }
+    print('Система · Arch Linux\n')
+    for key,(label,_) in actions.items():print(' ',key,' ',label)
+    option=input('\nВыбор (Enter — закрыть)  ').strip()
+    if option in actions:
+        sp.run(actions[option][1])
+        if option=='4':input('Enter — закрыть…')
+
+
+def timer():
+    raw=os.environ.get('OTTER_ARGUMENT','').strip()
+    if not raw:
+        os.execv(tools/'study',['study'])
+    # study normally opens an interactive picker on a tty.
+    res=sp.run([tools/'study','timer','--',raw],stdin=sp.DEVNULL,text=True,capture_output=True)
+    if res.returncode:
+        print(res.stderr.strip() or 'Не удалось запустить таймер.')
+        if sys.stdin.isatty(): input('Enter — закрыть…')
+        return res.returncode
+    notify('Таймер запущен · управление в study')
+    return 0
+
+
 if cmd=='check':
     sys.exit(check())
 elif cmd=='doctor':
@@ -52,28 +123,16 @@ elif cmd=='rescue':
     print('При сбое входа нажми Ctrl+Alt+F3 и войди в систему.')
     print('Только при том же конфликте ABI и закрытой графике:')
     print('bash',project/'fix-xorg.sh')
+elif cmd=='sys':
+    system_menu()
+elif cmd=='timer':
+    sys.exit(timer())
 elif cmd=='net':
-    sp.run(['ip','-br','link','show','up'])
-    print('DNS example.com',out('getent','ahostsv4','example.com').split(' ')[0] or 'ошибка')
-    for title,args in [('Системный маршрут',['--noproxy','*']),('Throne Mixed',['--noproxy','','--proxy','socks5h://127.0.0.1:2080'])]:
-        print(title,flush=True)
-        sp.run(['curl','-q','-sSI','--max-time','15',*args,'-o','/dev/null','-w','HTTP %{http_code} · %{time_total} s\\n','https://example.com'])
-    print('Путь TUN подтверждается отдельно по журналу Throne.')
-elif cmd=='focus':
-    flag=run/'study-quiet'
-    if flag.exists():
-        sp.run(['dunstctl','reload'],check=True)
-        flag.unlink()
-        notify('Обычный режим')
-    else:
-        rules=(home/'.config/dunst/dunstrc').read_text()
-        for i,app in enumerate(['Discord','discord','AyuGram','Telegram Desktop','Telegram']):
-            rules+=f'\n[quiet-{i}]\nappname = "{app}"\nskip_display = true\n'
-        temp=run/'study-quiet.new'
-        temp.write_text(rules)
-        sp.run(['dunstctl','reload',temp],check=True)
-        temp.replace(flag)
-        notify('Фокус · без часов и всплывающих чатов. Повтори для выхода.')
+    status=sp.call([tools/'workstation-net'])
+    if sys.stdin.isatty():input('Enter — закрыть…')
+    sys.exit(status)
+elif cmd in ('focus','refresh-focus'):
+    focus(cmd=='refresh-focus')
 elif cmd=='privacy':
     marker=run/'clip-paused'
     if marker.exists():
@@ -93,34 +152,32 @@ elif cmd=='resume':
             sp.run(['systemd-run','--user','--collect','/usr/bin/greenclip','daemon'],check=True)
         marker.unlink()
         notify('История буфера возобновлена')
-elif cmd=='local':
-    words=tomllib.loads((home/'.config/otter-launcher/config.toml').read_text())['modules']
-    query=os.environ.get('OTTER_ARGUMENT','').lower().strip()
-    opts={w['prefix']:w.get('description','') for w in words if not w.get('hidden')}
-    picks=[k for k,v in opts.items() if query in k or query in v.lower()]
-    picks=picks or difflib.get_close_matches(query,opts,n=5,cutoff=.45)
-    notify(' · '.join(picks[:6])+'  |  g запрос — Google')
 elif cmd=='re':
     options=[(1,'Atlas',[home/'learning/linux-re/reference/target/release/linux-re-atlas']),
-             (2,'Терминал',['kitty','--directory',home/'learning/linux-re']),
+             (2,'Учебный терминал',['kitty','--name','study-terminal','--directory',home/'learning/linux-re']),
              (3,'Ghidra',[tools/'reverse-ghidra']),
              (4,'Obsidian',['obsidian']),
-             (4,'Codex',['kitty','--class','codex-terminal','--directory',home/'learning/linux-re','-e','codex','resume'])]
+             (4,'Codex в ChatGPT',[tools/'study-hub','--chat','linux-re'])]
     print('Учёба · Enter распределит уже открытые окна по столам')
-    for i,(_,name,_) in enumerate(options,1):print(i,name)
-    pick=input('Номера для запуска недостающих программ или Enter > ')
+    for i,(desk,name,_) in enumerate(options,1):print(f'{i}   {name:<18} стол {desk}')
+    pick=input('1–4 — открыть недостающие, 5 — чат Linux RE, Enter — только окна > ')
     code="""local seen={} for _,c in ipairs(client.get()) do
     if c.class and c.type=='normal' and not c.transient_for then
       local k=c.class:lower()
-      if k=='linux-re-atlas' or k=='kitty' or k=='ghidra-ghidra' or k:find('obsidian',1,true) or k:find('codex',1,true) then
+      if k=='linux-re-atlas' or (k=='kitty' and (c.instance or ''):lower()=='study-terminal') or k=='ghidra-ghidra' or k:find('obsidian',1,true) or k=='chatgpt' then
         tiffany.route(c,false) table.insert(seen,k)
       end
     end end tiffany.view_tag(4) return 'READY '..table.concat(seen,',')"""
     seen=out('awesome-client',code)
     if 'READY' not in seen:sys.exit('Правила Awesome пока не загружены')
-    for i,(_,_,args) in enumerate(options):
-        if str(i+1) in pick and ['atlas','kitty','ghidra','obsidian','codex'][i] not in seen:
-            sp.Popen(args,start_new_session=True,stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL)
+    # A running ChatGPT can be displaying another conversation. Always send the
+    # course link on an explicit 5. Enter only places already open windows.
+    for i,(_,_,args) in enumerate(options,1):
+        if str(i) not in pick:
+            continue
+        if i < 5 and ('atlas','kitty','ghidra','obsidian')[i-1] in seen:
+            continue
+        sp.Popen(args,start_new_session=True,stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL)
 else:
     sys.exit(2)
-if cmd in ('doctor','net','rescue') and sys.stdin.isatty():input('Enter — закрыть…')
+if cmd in ('doctor','rescue') and sys.stdin.isatty():input('Enter — закрыть…')

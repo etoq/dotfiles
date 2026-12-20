@@ -1,0 +1,70 @@
+#!/usr/bin/bash
+# Use TLP exclusively. Do not change the fan policy, charge limits or VM services.
+set -euo pipefail
+source_file="$HOME/dotfiles/configs/etc/tlp.d/85-workstation.conf"
+target=/etc/tlp.d/85-workstation.conf
+is_ready() {
+    cmp -s "$source_file" "$target" && grep -qx 'TLP_AUTO_SWITCH="1"' /run/tlp/run.conf && grep -qx 'TLP_PROFILE_BAT="SAV"' /run/tlp/run.conf
+}
+power_state() {
+    local profile=unknown ac=unknown governor=unknown turbo=unknown
+    read -r profile _ </run/tlp/last_pwr || :
+    read -r ac </sys/class/power_supply/AC/online || :
+    read -r governor </sys/devices/system/cpu/cpu0/cpufreq/scaling_governor || :
+    read -r turbo </sys/devices/system/cpu/intel_pstate/no_turbo || :
+    case "$profile" in
+      0) profile='Производительность · ВМ';;
+      1) profile='Баланс · учёба';;
+      2) profile='Экономия · тихий режим';;
+    esac
+    case "$ac" in 1) ac='Сеть';; 0) ac='Батарея';; esac
+    case "$turbo" in 1) turbo='выкл';; 0) turbo='вкл';; esac
+    printf '%s · %s · %s · Turbo %s\n' "$ac" "$profile" "$governor" "$turbo"
+    if is_ready; then echo 'При отключении зарядки — тихий режим. При подключении — производительность.'
+    else echo 'Автоэкономия с отключением Turbo ещё не настроена. Выбери 5 для установки.'; fi
+}
+configure() {
+    if [[ -e "$target" || -L "$target" ]]; then
+        if ! cmp -s "$source_file" "$target"; then echo 'Обнаружен другой профиль. Оставлен без изменений.' >&2; return 1; fi
+    else
+        /usr/bin/sudo /usr/bin/install -o root -g root -m 0644 -- "$source_file" "$target"
+    fi
+    /usr/bin/sudo /usr/bin/tlp start
+    is_ready || { echo 'Проверь приоритет /etc/tlp.conf и настройки TLP.' >&2; return 1; }
+}
+choose() {
+    case "$1" in
+      setup|5) configure;;
+      reset|4) /usr/bin/sudo /usr/bin/tlp start;;
+      quiet|1|study|2|vm|3)
+         case "$1" in
+           quiet|1) arg=power-saver;;
+           study|2) arg=balanced;;
+           vm|3) arg=performance;;
+         esac
+         if [[ "$arg" != power-saver && $(cat /sys/class/power_supply/AC/online) != 1 ]]; then
+             echo 'Для учёбы и ВМ от батареи приоритет у экономии. Подключи питание для смены.'; return 1
+         fi
+         /usr/bin/sudo /usr/bin/tlp "$arg";;
+      remove)
+         if [[ -L "$target" ]] || ! cmp -s "$source_file" "$target"; then
+             echo 'Этот профиль не установлен или изменён.' >&2
+             return 1
+         fi
+         /usr/bin/sudo /usr/bin/tlp balanced
+         /usr/bin/sudo /usr/bin/mv --no-clobber -- "$target" "$target.disabled-$(date +%s)"
+         /usr/bin/sudo /usr/bin/tlp start;;
+      status) ;;
+      *) exit 2;;
+    esac
+    power_state
+}
+if (( $# )); then choose "$1"; exit; fi
+trap 'read -r -p "Enter — закрыть " || :' EXIT
+power_state
+printf '\n1   Тихий\n2   Учёба · баланс\n3   ВМ · производительность\n4   Автоматический выбор\n'
+if ! is_ready; then printf '5   Настроить тихий режим от батареи · sudo\n'; fi
+read -r -p 'Выбор (Enter — выход)  ' answer
+if [[ -z $answer ]]; then trap - EXIT; exit; fi
+[[ "$answer" =~ ^[1-5]$ ]] || exit 2
+choose "$answer"

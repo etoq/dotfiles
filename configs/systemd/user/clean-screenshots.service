@@ -1,7 +1,7 @@
 [Unit]
-Description=Clean screenshots older than 15 days
+Description=List screenshot count for manual review
 ConditionPathIsDirectory=%h/Images/screenshots
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/find %h/Images/screenshots -maxdepth 1 -type f -iname *.png -mtime +15 -delete
+ExecStart=/usr/bin/python -c "from pathlib import Path; print(sum(1 for p in (Path.home()/'Images/screenshots').glob('*.png') if p.is_file()))"

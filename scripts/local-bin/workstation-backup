@@ -175,6 +175,42 @@ def prune_verified(plan,stage,cli,cli_json):
         entry['state']='deleted';atomic_json(journal,entry);deleted.append(old['id'])
     return deleted
 
+def archive_command(stage,archive,sources,plan):
+    db_name='.local/state/study/activity.sqlite3'
+    db_root=stage/'consistent'
+    if db_name in sources:
+        db_copy=db_root/db_name;db_copy.parent.mkdir(parents=True)
+        with contextlib.closing(sqlite3.connect((H/db_name).as_uri()+'?mode=ro',uri=True)) as source_db, contextlib.closing(sqlite3.connect(db_copy)) as dest_db:
+            source_db.backup(dest_db)
+    cmd=['tar','--create','--file',str(archive),'--directory',str(H),'--acls','--xattrs','--sparse','--use-compress-program=zstd -T2 -12']
+    cmd += ['--exclude='+pattern for pattern in plan.get('exclude',[])]
+    cmd += ['./'+name for name in sources if name!=db_name]
+    if db_name in sources: cmd += ['--directory',str(db_root),'./'+db_name]
+    return cmd
+
+def forecast(plan,sources):
+    os.nice(10)
+    print('Пробное сжатие · файлы остаются на ноутбуке',flush=True)
+    with tempfile.TemporaryDirectory(dir=STATE,prefix='size-') as temp:
+        cmd=archive_command(Path(temp),'-',sources,plan)
+        for attempt in range(2):
+            size=0
+            with sp.Popen(cmd,stdout=sp.PIPE,stderr=sp.DEVNULL) as proc:
+                while block:=proc.stdout.read(1024*1024):
+                    size+=len(block)
+                rc=proc.wait()
+            if rc==0:break
+            if rc!=1 or attempt:raise RuntimeError('Ошибка чтения или файлы изменились. Повтори оценку позже.')
+    if not size:raise RuntimeError('Пустой результат сжатия')
+    limit=plan['storage']['max_archive_bytes']
+    data={'bytes':size,'limit':limit,'measured':datetime.datetime.now().astimezone().isoformat()}
+    atomic_json(STATE/'estimate.json',data)
+    print(f"Полная копия ≈ {size/1e6:.1f} МБ из {limit/1e6:g} МБ · запас {(limit-size)/1e6:.1f} МБ")
+    if size>limit:print('Превышен лимит одной копии.')
+    elif size>=limit*.9:print('Осталось меньше 10% лимита одной копии.')
+    print('Оценка без отправки и проверки восстановления.')
+
+
 def main():
     with contextlib.ExitStack() as resources:
         return run_backup(resources)
@@ -183,12 +219,14 @@ def run_backup(resources):
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--no-prune', action='store_true', help='Verify this backup without retiring any cloud versions')
     execution=parser.add_mutually_exclusive_group()
+    execution.add_argument('--forecast',action='store_true',help='Local compressed size only')
     execution.add_argument('--run-once',action='store_true')
     execution.add_argument('--scheduled',choices=['full','keepass'])
     parser.add_argument('--only',action='append',help='Back up only this exact configured source (repeatable)');args=parser.parse_args()
     if os.geteuid()==0:raise RuntimeError('Run as your normal desktop user, without sudo')
     if args.scheduled and args.only:raise RuntimeError('--only cannot be combined with --scheduled')
-    if args.run_once or args.scheduled:
+    if args.forecast and args.only:raise RuntimeError('Forecast requires the full plan')
+    if args.run_once or args.scheduled or args.forecast:
         STATE.mkdir(parents=True,exist_ok=True);STATE.chmod(0o700)
         lock=resources.enter_context((STATE/'backup.lock').open('a'))
         # Timers can overlap after login. Wait without reading an outdated plan.
@@ -196,6 +234,7 @@ def run_backup(resources):
         while True:
             try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB);break
             except BlockingIOError:
+                if args.forecast:raise RuntimeError('Копирование уже идёт. Повтори позже.')
                 if time.monotonic()>=deadline:raise RuntimeError('Another backup is still running; retry later')
                 time.sleep(2)
     plan=json.loads(PLAN.read_text())
@@ -209,6 +248,7 @@ def run_backup(resources):
     for name in sources:
         safe_name(name)
         if not (H/name).exists():raise RuntimeError('A configured source is missing: '+name)
+    if args.forecast:return forecast(plan,sources)
     if not (args.run_once or args.scheduled):
         print('Local plan only. Provider:',plan['destination']['provider'])
         print('Sources:',', '.join(sources));print('Schedule:',plan.get('schedule'))
@@ -272,17 +312,8 @@ def run_backup(resources):
                         return
         phase('archive','Создание локального архива выбранных папок')
         archive=stage/('zer0-'+run_id+'.tar.zst')
-        db_name='.local/state/study/activity.sqlite3'
-        db_root=stage/'consistent'
-        if db_name in sources:
-            db_copy=db_root/db_name;db_copy.parent.mkdir(parents=True)
-            with contextlib.closing(sqlite3.connect((H/db_name).as_uri()+'?mode=ro',uri=True)) as source_db, contextlib.closing(sqlite3.connect(db_copy)) as dest_db:
-                source_db.backup(dest_db)
+        cmd=archive_command(stage,archive,sources,plan)
         for attempt in range(3):
-            cmd=['tar','--create','--file',str(archive),'--directory',str(H),'--acls','--xattrs','--sparse','--use-compress-program=zstd -T2 -12']
-            cmd += ['--exclude='+pattern for pattern in plan.get('exclude',[])]
-            cmd += ['./'+name for name in sources if name!=db_name]
-            if db_name in sources: cmd += ['--directory',str(db_root),'./'+db_name]
             p=sp.run(cmd,stdout=sp.DEVNULL,stderr=sp.PIPE,text=True)
             (record/'archive.log').write_text(p.stderr)
             if p.returncode==0:break

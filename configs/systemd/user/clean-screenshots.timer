@@ -1,5 +1,5 @@
 [Unit]
-Description=Weekly screenshot cleanup
+Description=Weekly screenshot count (no deletion)
 
 [Timer]
 OnCalendar=weekly

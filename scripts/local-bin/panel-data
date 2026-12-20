@@ -33,7 +33,13 @@ def snapshot(previous=None):
     health=round(cap_full/cap_design*100) if cap_design else 0
     interfaces=[p for p in Path('/sys/class/net').iterdir() if p.name!='lo' and read(p/'operstate','')=='up']
     physical=[p for p in interfaces if (p/'device').exists()]
-    iface=next((p for p in physical if not (p/'wireless').exists()),physical[0] if physical else None)
+    # Prefer the physical interface with the selected default route.
+    routes=[]
+    for row in read('/proc/net/route','').splitlines()[1:]:
+        cols=row.split()
+        if len(cols)>7 and cols[1]=='00000000' and cols[7]=='00000000' and cols[6].isdigit():
+            routes.extend((int(cols[6]),p) for p in physical if p.name==cols[0])
+    iface=min(routes)[1] if routes else next(iter(physical),None)
     kind=('Wi-Fi' if (iface/'wireless').exists() else 'LAN') if iface else 'OFFLINE'
     links=json.loads(cmd(['ip','-j','-d','link','show','up']) or '[]')
     types={l.get('linkinfo',{}).get('info_kind') for l in links}
@@ -59,11 +65,6 @@ def snapshot(previous=None):
         except (ValueError,TypeError):pass
     if not desktops:desktops=[dict(id=i+1,active=i==0,occupied=False) for i in range(7)]
     uptime=int(float(read('/proc/uptime').split()[0])); free=os.statvfs(HOME); disk=round(free.f_bavail*free.f_frsize/1073741824)
-    timer=''
-    try:
-        tr=json.loads((HOME/'.local/state/otter-tools/timer.json').read_text()); sec=max(0,int(tr['end']-time.time()))
-        if sec and tr.get('boot')==read('/proc/sys/kernel/random/boot_id'): timer=f'{sec//60:02}:{sec%60:02}'
-    except (OSError,ValueError,KeyError): pass
     volume=cmd(['pamixer','--get-volume']); mute=cmd(['pamixer','--get-mute'])=='true'
     bright=[]
     for dev in Path('/sys/class/backlight').glob('*'):
@@ -75,7 +76,7 @@ def snapshot(previous=None):
     data=dict(cpu=cpu,ram=ram,memory=f'{used:.1f} GiB',temp=temp,battery=capacity,battery_status=charging,battery_health=health,
         network=kind,interface=iface.name if iface else '',vpn=vpn,volume=int(volume or 0),muted=mute,brightness=bright[0] if bright else 0,
         uptime=f'{uptime//3600}h {uptime%3600//60:02}m',disk=f'{disk} GiB',time=time.strftime('%H:%M'),date=time.strftime('%a · %d %b'),
-        timer=timer,media=media,host=socket.gethostname(),desktops=desktops[:14])
+        timer="",media=media,host=socket.gethostname(),desktops=desktops[:14])
     data['summary']=f"CPU {cpu}%  ·  RAM {used:.1f} GiB  ·  {temp}°C"
     color='#DE7C86' if temp>=85 else '#D8B77B' if temp>=70 else '#0ABAB5'
     cpu_color='#DE7C86' if cpu>=90 else '#D8B77B' if cpu>=75 else '#C5D6D8'
@@ -85,7 +86,7 @@ def snapshot(previous=None):
     data['net_label']=' · '.join([kind]+tunnels)
     data['battery_label']=f"{'󰂄' if charging=='Charging' else '󰁹'} {capacity}%"
     data['volume_label']=f"{'󰖁' if mute else '󰕾'} {data['volume']}%"
-    data['focus']=cmd(['dunstctl','is-paused'])=='true'
+    data['focus']=(RUN.parent/'study-quiet').exists()
     return data,(total,idle)
 def daemon():
     RUN.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -98,10 +99,38 @@ def daemon():
             try:
                 data,old=snapshot(old); tmp=STATE.with_suffix('.new'); tmp.write_text(json.dumps(data,ensure_ascii=False)); tmp.replace(STATE)
             except Exception as e: print(e,file=sys.stderr,flush=True)
-            time.sleep(2)
+            time.sleep(4 if read('/sys/class/power_supply/AC/online')=='0' else 2)
+
+
+def watch(field):
+    # The producer replaces status.json atomically. Exit when Polybar closes its pipe.
+    import ctypes,select,signal
+    signal.signal(signal.SIGPIPE,signal.SIG_DFL)
+    libc=ctypes.CDLL(None)
+    fd=libc.inotify_init1(os.O_CLOEXEC)
+    if fd<0 or libc.inotify_add_watch(fd,os.fsencode(RUN),0x80)<0:
+        raise OSError('panel status directory unavailable')
+    poll=select.poll()
+    poll.register(fd,select.POLLIN)
+    poll.register(sys.stdout.fileno(),select.POLLHUP|select.POLLERR)
+    prev=None
+    while True:
+        try:
+            data=json.loads(read(STATE,'{}'))
+            value=data.get(field,'')
+            if value!=prev:
+                print(value,flush=True)
+                prev=value
+        except ValueError:pass
+        for desc,flags in poll.poll(15000):
+            if desc!=fd or not flags & select.POLLIN:return
+            os.read(fd,65536)
+
+
 def main():
     mode=sys.argv[1] if len(sys.argv)>1 else 'once'
     if mode=='daemon': daemon(); return
+    if mode=='watch':watch(sys.argv[2]);return
     if mode=='stream':
         while True:
             value=read(STATE,'')

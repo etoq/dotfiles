@@ -1,8 +1,8 @@
 {
   "wg": {
-      "command": "exec \"$HOME/.local/bin/wireguard-menu\"",
-      "url_encoded": false,
-      "raw_argument": false
+    "command": "exec \"$HOME/.local/bin/wireguard-menu\"",
+    "url_encoded": false,
+    "raw_argument": false
   },
   "lof": {
     "command": "exec /usr/bin/libreoffice",
@@ -275,12 +275,7 @@
     "raw_argument": false
   },
   "sys": {
-    "command": "kitty --class syshealth -e ~/.local/bin/syshealth",
-    "url_encoded": false,
-    "raw_argument": false
-  },
-  "log": {
-    "command": "exec kitty --class otter-tools --start-as maximized -e \"$HOME/.local/bin/workstation-tools\" errors --ui",
+    "command": "exec kitty --class otter-tools -e \"$HOME/.local/bin/arch-actions\" sys",
     "url_encoded": false,
     "raw_argument": false
   },
@@ -340,9 +335,9 @@
     "raw_argument": false
   },
   "timer": {
-    "command": "exec kitty --class otter-tools -e \"$HOME/.local/bin/otter-tools\" timer --encoded '{}'",
+    "command": "exec kitty --class otter-tools -e \"$HOME/.local/bin/arch-actions\" timer",
     "url_encoded": true,
-    "raw_argument": false
+    "raw_argument": true
   },
   "study": {
     "command": "exec kitty --class otter-tools -e \"$HOME/.local/bin/study\"",
@@ -355,9 +350,9 @@
     "raw_argument": false
   },
   "__search": {
-    "command": "exec $HOME/dotfiles/scripts/local-bin/arch-actions local",
+    "command": "xdg-open 'https://www.google.com/search?q={}'",
     "url_encoded": true,
-    "raw_argument": true
+    "raw_argument": false
   },
   "ol": {
     "command": "exec \"$HOME/.local/bin/workstation-away\" --apply",
@@ -424,39 +419,49 @@
     "url_encoded": false,
     "raw_argument": false
   },
-  "g": {
-    "command": "xdg-open 'https://www.google.com/search?q={}'",
-    "url_encoded": true,
-    "raw_argument": false
-  },
   "re": {
-    "command": "exec kitty --class otter-tools -e $HOME/dotfiles/scripts/local-bin/arch-actions re",
+    "command": "exec kitty --class otter-tools -e \"$HOME/.local/bin/arch-actions\" re",
     "url_encoded": false,
     "raw_argument": false
   },
   "focus": {
-    "command": "exec $HOME/dotfiles/scripts/local-bin/arch-actions focus",
+    "command": "exec \"$HOME/.local/bin/arch-actions\" focus",
     "url_encoded": false,
     "raw_argument": false
   },
   "doctor": {
-    "command": "exec kitty --class otter-tools -e $HOME/dotfiles/scripts/local-bin/arch-actions doctor",
+    "command": "exec kitty --class otter-tools -e \"$HOME/.local/bin/arch-actions\" doctor",
     "url_encoded": false,
     "raw_argument": false
   },
   "rescue": {
-    "command": "exec kitty --class otter-tools -e $HOME/dotfiles/scripts/local-bin/arch-actions rescue",
+    "command": "exec kitty --class otter-tools -e \"$HOME/.local/bin/arch-actions\" rescue",
     "url_encoded": false,
     "raw_argument": false
   },
   "privacy": {
-    "command": "exec $HOME/dotfiles/scripts/local-bin/arch-actions privacy",
+    "command": "exec \"$HOME/.local/bin/arch-actions\" privacy",
     "url_encoded": false,
     "raw_argument": false
   },
   "net": {
-    "command": "exec kitty --class otter-tools -e $HOME/dotfiles/scripts/local-bin/arch-actions net",
+    "command": "exec kitty --class otter-tools -e \"$HOME/.local/bin/arch-actions\" net",
     "url_encoded": false,
     "raw_argument": false
+  },
+  "hub": {
+    "command": "exec \"$HOME/.local/bin/study-hub\"",
+    "url_encoded": false,
+    "raw_argument": false
+  },
+  "pwr": {
+    "command": "exec kitty --class otter-tools -e \"$HOME/.local/bin/workstation-power\"",
+    "url_encoded": false,
+    "raw_argument": false
+  },
+  "pet": {
+    "command": "exec kitty --class otter-tools -e \"$HOME/.local/bin/otter-dolphin\" --menu",
+    "raw_argument": false,
+    "url_encoded": false
   }
 }
