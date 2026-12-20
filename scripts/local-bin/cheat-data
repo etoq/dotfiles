@@ -13,13 +13,14 @@ def otter():
     config = tomllib.loads((HOME / '.config/otter-launcher/config.toml').read_text())
     modules = {m['prefix']: m.get('description', '') for m in config['modules'] if not m.get('hidden')}
     categories = [
-        ('OTTER · 1. Приложения', 'app kp obs music ds wf pai cx gai aai rem'),
+        ('OTTER · 1. Приложения', 'app kp obs music ds wf pai cx gai aai rem lof nlm'),
         ('OTTER · 2. Файлы и заметки', 'fo yz note recent cal calc hex info ocr cc meta via'),
-        ('OTTER · 3. Свои инструменты', 'checkupd errors dupes growth kind bdiff carve fan'),
-        ('OTTER · 4. Поиск и Git', 'aw aur pac gh yt tr lg ldk jq'),
-        ('OTTER · 5. Реверс и CTF', 'ghi cut die rn rna rnt wsh nm burp bpro msf bh'),
-        ('OTTER · 6. Система и ВМ', 'vm vms top cpu ht dsk sys log upd snap rm kill'),
-        ('OTTER · 7. Сеть и сеанс', 'wifi wvm bt vol ip ports ol sl timer po'),
+        ('OTTER · 3. Свои инструменты', 'acl checkupd errors dupes growth kind bdiff carve fan'),
+        ('OTTER · 4. Поиск и Git', 'g aw aur pac gh yt tr lg ldk jq'),
+        ('OTTER · 5. Реверс и CTF', 'ida atl ghi cut die rn rna rnt wsh nm burp bpro msf bh'),
+        ('OTTER · 6. Система и ВМ', 'vm vms top cpu ht dsk sys log upd yupd health clean doctor rescue snap rm kill'),
+        ('OTTER · 7. Сеть и сеанс', 'net wg ssh privacy wifi wvm bt vol ip ports ol sl timer po'),
+        ('OTTER · 8. Учёба','re focus study learn'),
     ]
     groups = []
     for title, names in categories:

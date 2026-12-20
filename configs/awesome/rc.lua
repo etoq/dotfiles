@@ -13,6 +13,7 @@ beautiful.init(gears.filesystem.get_configuration_dir()..'theme.lua')
 local ui=require('ui')
 local navigation=require('navigation')
 tiffany=ui
+dofile(home..'/dotfiles/configs/awesome/desks.lua')
 local preview=os.getenv('AWESOME_PREVIEW')=='1'
 local function action(name)awful.spawn({home..'/.local/bin/panel-action',name},false)end
 local function spawn(command)awful.spawn(command,false)end

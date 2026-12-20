@@ -16,7 +16,7 @@ def render():
  selected=next((s for s in data if monitor in s['outputs']),data[0])
  labels=[]
  for t in selected['tags']:
-  ident=int(t['id']);label=str(ident) if t['occupied'] else '·'
+  ident=int(t['id']);label=str(ident) if (t['occupied'] or t['active']) else '·'
   color='#4DDDD5' if t['active'] else '#DE7C86' if t['urgent'] else '#C5D6D8' if t['occupied'] else '#7E999F'
   code=f'tiffany.view_tag({ident},"{monitor}")'
   command='awesome-client '+shlex.quote(code)+' >/dev/null'

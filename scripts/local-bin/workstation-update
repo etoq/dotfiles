@@ -44,6 +44,11 @@ def main():
             print('Другая команда upd/yupd уже работает.')
             input('Enter — закрыть…')
             return 1
+        verify_graphics = [str(Path.home()/'dotfiles/scripts/local-bin/arch-actions'), 'check']
+        if sp.call(verify_graphics):
+            print('Проверь откат и совместимость графики перед обновлением.')
+            if input('Продолжить вручную? [y/N] ').lower() != 'y':
+                return 1
         before = snapshot()
         code = 130
         try:
@@ -72,16 +77,23 @@ def main():
         print('\nОставшиеся пакеты могли быть исключены или не установиться; точная причина указана выше в журнале.')
         print('\nПереносимые приложения (обновляются отдельно):')
         sp.run([str(Path.home()/'.local/bin/portable-status')])
+        graphics = sp.call(verify_graphics)
+        if graphics:
+            print('ВНИМАНИЕ · проверь графику до перезагрузки')
+            code = code or graphics
         if args.verify:
             print('\nПроверка после транзакции (может потребоваться пароль sudo):', flush=True)
             checker = Path.home()/'.local/bin/workstation-tools'
             check = sp.run([str(checker), 'post-update', '--admin'], stdout=sp.PIPE, text=True)
             try:
                 checks = json.loads(check.stdout)
+                if check.returncode or any(item.get('status') in ('fail','failed','error') for item in checks):
+                    code = code or 1
                 for item in checks:
                     print(f"{item.get('status', '?').upper()}: {item.get('name', '?')}")
                     if item.get('status') != 'ok': print(item.get('output') or item.get('error') or '')
             except ValueError:
+                code = code or 1
                 print(check.stdout, flush=True)
             (state/'post-update.json').write_text(check.stdout)
             print('Результаты проверок: '+str(state/'post-update.json'))

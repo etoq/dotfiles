@@ -199,6 +199,11 @@ sheets.recli = {
  }},
 }
 sheets.ghidra = {
+ {'GHIDRA · Окна', {
+  {'Window', 'Открой Decompiler и Listing'},
+  {'Вкладка', 'Перетащи Listing к правому краю Decompiler'},
+  {'Центр', 'Слева дерево, в центре Decompiler, справа Listing'},
+ } },
  {'GHIDRA · 1. Код и данные', {
   {'C / U', 'Дизассемблировать / убрать разметку'}, {'P / Alt+P', 'Создать / изменить функцию'},
   {'D', 'Данные: byte → word → dword → qword'}, {'A', 'Данные: char → string → unicode'},

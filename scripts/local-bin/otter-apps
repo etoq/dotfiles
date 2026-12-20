@@ -25,6 +25,10 @@ def applications():
                 name=next((entry[f'Name[{loc}]'] for loc in locales if f'Name[{loc}]' in entry),entry.get('Name',p.stem))
                 name=' '.join(name.split());entries.append((name,desktop_id))
             except (OSError,configparser.Error,KeyError,UnicodeError):continue
+    from collections import Counter
+    counts=Counter(name.casefold() for name,_ in entries)
+    entries=[(name if counts[name.casefold()]==1 else name+' · '+key.removesuffix('.desktop'),key)
+             for name,key in entries]
     return sorted(entries,key=lambda row:(row[0].casefold(),row[1]))
 def main():
     rows=applications()

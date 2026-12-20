@@ -14,7 +14,9 @@ def read(p, default='0'):
 def cmd(args):
     try: return sp.check_output(args, text=True, stderr=sp.DEVNULL, timeout=1.2).strip()
     except (OSError, sp.SubprocessError): return ''
+hot_samples=0
 def snapshot(previous=None):
+    global hot_samples
     ticks=list(map(int,read('/proc/stat').splitlines()[0].split()[1:9])); total=sum(ticks); idle=ticks[3]+ticks[4]
     cpu=0 if not previous else max(0,min(100,round(100*(1-(idle-previous[1])/max(1,total-previous[0])))))
     mem={k:int(v.split()[0]) for k,v in (l.split(':',1) for l in read('/proc/meminfo').splitlines())}
@@ -33,7 +35,12 @@ def snapshot(previous=None):
     physical=[p for p in interfaces if (p/'device').exists()]
     iface=next((p for p in physical if not (p/'wireless').exists()),physical[0] if physical else None)
     kind=('Wi-Fi' if (iface/'wireless').exists() else 'LAN') if iface else 'OFFLINE'
-    vpn=any(p.name.startswith(('tun','throne','sing','hiddify','wg')) and int(read(p/'flags','0'),16)&1 for p in Path('/sys/class/net').iterdir())
+    links=json.loads(cmd(['ip','-j','-d','link','show','up']) or '[]')
+    types={l.get('linkinfo',{}).get('info_kind') for l in links}
+    tunnels=[]
+    if 'tun' in types or any(l.get('ifname')=='throne-tun' for l in links): tunnels.append('TUN')
+    if 'wireguard' in types: tunnels.append('WG')
+    vpn=bool(tunnels)
     tree=cmd(['bspc','wm','-d']) if not AWESOME else ''; desktops=[]
     try:
         t=json.loads(tree)
@@ -72,9 +79,10 @@ def snapshot(previous=None):
     data['summary']=f"CPU {cpu}%  ·  RAM {used:.1f} GiB  ·  {temp}°C"
     color='#DE7C86' if temp>=85 else '#D8B77B' if temp>=70 else '#0ABAB5'
     cpu_color='#DE7C86' if cpu>=90 else '#D8B77B' if cpu>=75 else '#C5D6D8'
-    data['polybar_stats']=f'%{{F{cpu_color}}} {cpu}%%{{F-}}  %{{F#A3F0E7}}󰘚 {used:.1f} GiB%{{F-}}  %{{F{color}}}󰔏 {temp}°C%{{F-}}'
+    hot_samples=hot_samples+1 if cpu>=90 or ram>=90 or temp>=85 else 0
+    data['polybar_stats']=f'CPU {cpu}% · RAM {ram}% · {temp}°C' if hot_samples>=5 or temp>=95 else ''
     data['polybar_media']=('󰎆 '+media.replace('%','％').replace('\n',' ').replace('\r',' ')) if media else ''
-    data['net_label']=kind+(' · VPN' if vpn else '')
+    data['net_label']=' · '.join([kind]+tunnels)
     data['battery_label']=f"{'󰂄' if charging=='Charging' else '󰁹'} {capacity}%"
     data['volume_label']=f"{'󰖁' if mute else '󰕾'} {data['volume']}%"
     data['focus']=cmd(['dunstctl','is-paused'])=='true'

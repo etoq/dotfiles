@@ -1,5 +1,5 @@
 #!/usr/bin/python
-"""Manual Arch maintenance with age-limited AyuGram downloads and trash cleanup."""
+"""Manual Arch maintenance with cache and trash cleanup."""
 import argparse
 import configparser
 import contextlib
@@ -187,6 +187,13 @@ def main():
         parser.error('Запускай без sudo: пароль будет запрошен только для системного этапа')
     if args.apply and args.dry_run:
         parser.error('Выбери --apply или --dry-run')
+    if args.apply:
+        if not sys.stdin.isatty():
+            raise RuntimeError('Нужен интерактивный просмотр')
+        if sp.run([sys.executable, str(Path(__file__).resolve()), '--dry-run']).returncode:
+            return 1
+        if input('Выполнить очистку из списка? [y/N] ').strip().lower() not in ('y','yes','да'):
+            return 0
     apply = args.apply
     os.umask(0o077)
     STATE.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -206,7 +213,7 @@ def main():
         print('Миниатюры: только файлы без обращений за 14 дней.')
         print('Месячный этап: ' + ('нужен' if monthly else 'пока не нужен'))
         print('Месячный этап: pip-кэш старше 30 дней, uv prune, npm verify, архивные журналы старше 30 дней.')
-        print('AyuGram Desktop: файлы без обращений за 7 дней. Корзины: выброшенное более 30 дней назад.')
+        print('AyuGram Desktop: все загрузки сохраняются. Корзины: выброшенное более 30 дней назад.')
         print('Остальные загрузки, пакеты, исходники AUR, VM, снимки и резервные копии сохраняются.\n')
         free_before = shutil.disk_usage(HOME).free
         log = []
@@ -220,7 +227,7 @@ def main():
                 command.append('--monthly')
             ok = run(command, log)
         else:
-            print('Системный этап при запуске: sudo paccache -rk2 --min-mtime "7 days ago"')
+            run(['/usr/bin/paccache','-dk2','--min-mtime','7 days ago'])
         yay = HOME / '.cache/yay'
         cache_dirs = []
         if yay.is_dir() and not yay.is_symlink() and yay.resolve() == yay.absolute():
@@ -232,7 +239,7 @@ def main():
             # paccache alone knows package version ordering and paired signatures.
             ok = run(cmd, log) and ok
         deleted = 0
-        for folder, days in [(HOME / '.cache/thumbnails', 14), (HOME / 'Downloads/AyuGram Desktop', 7)] + ([(HOME / '.cache/pip', 30)] if monthly else []):
+        for folder, days in [(HOME / '.cache/thumbnails', 14)] + ([(HOME / '.cache/pip', 30)] if monthly else []):
             count, size = old_files(folder, days, apply)
             deleted += size
             item = {'cache': str(folder), 'files': count, 'bytes': size, 'applied': apply}

@@ -63,7 +63,7 @@ alias m='nvim'
 alias g='git'
 
 # ── Система ───────────────────────────────────────────────────────────────────
-alias update='xdg-open https://archlinux.org/news/ && sudo pacman -Syu'
+alias update='xdg-open https://archlinux.org/news/ && $HOME/.local/bin/workstation-update pacman --verify'
 alias install='sudo pacman -S'
 alias search='pacman -Ss'
 alias remove='sudo pacman -Rns'

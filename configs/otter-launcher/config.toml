@@ -39,7 +39,7 @@ customized_list_order = true
 # Удлинили линию сепаратора
 separator = """\u001B[38;2;126;153;159m  ──────────────────────────────────────────────\u001B[0m"""
 footer    = ""
-default_module_message = "  \u001B[38;2;126;153;159m│  \u001B[38;2;10;186;181m \u001B[0m google search"
+default_module_message = "  \u001B[38;2;126;153;159m│  \u001B[38;2;10;186;181m \u001B[0m локально · g для Google"
 empty_module_message   = "  \u001B[38;2;126;153;159m│  \u001B[38;2;10;186;181m \u001B[0m app launcher"
 indicator_with_arg_module = "\u001B[38;2;10;186;181m❯\u001B[0m"
 indicator_no_arg_module   = "\u001B[38;2;126;153;159m○\u001B[0m"
@@ -583,7 +583,7 @@ cmd = "exec \"$HOME/.local/bin/otter-run\" --module ports"
 unbind_proc = false
 
 [[modules]]
-description = "google search"
+description = "Локальные подсказки"
 prefix = "__search"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module __search --argument '{}'"
 with_argument = true
@@ -608,4 +608,48 @@ unbind_proc = false
 prefix = "learn"
 description = "Учёба"
 cmd = "exec \"$HOME/.local/bin/otter-run\" --module learn"
+unbind_proc = false
+
+[[modules]]
+description = "Вернуть учебные окна · Codex + Obsidian"
+prefix = "re"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module re"
+unbind_proc = false
+
+[[modules]]
+description = "Фокус без часов · вкл/выкл"
+prefix = "focus"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module focus"
+unbind_proc = false
+
+[[modules]]
+description = "Диагностика рабочего места"
+prefix = "doctor"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module doctor"
+unbind_proc = false
+
+[[modules]]
+description = "Откат графики · только проверка"
+prefix = "rescue"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module rescue"
+unbind_proc = false
+
+[[modules]]
+description = "Пауза истории буфера на 5 мин / продолжить"
+prefix = "privacy"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module privacy"
+unbind_proc = false
+
+[[modules]]
+description = "Сеть · DNS, HTTPS и Mixed"
+prefix = "net"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module net"
+unbind_proc = false
+
+[[modules]]
+description = "Google · явный поиск"
+prefix = "g"
+cmd = "exec \"$HOME/.local/bin/otter-run\" --module g --argument '{}'"
+with_argument = true
+url_encode = true
 unbind_proc = false

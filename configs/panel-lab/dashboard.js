@@ -104,8 +104,8 @@ app.connect('activate',()=>{
  }
  const output=deviceSelector('󰕾 Выход','set-sink','sinks','default_sink');
  const input=deviceSelector('󰍬 Микрофон','set-source','sources','default_source');
- const systemState=box(true,4);const vmState=label('VM: проверка…','description');const backupState=label('Last Backup: —','description');
- for(const w of [vmState,backupState]){w.set_ellipsize(Pango.EllipsizeMode.END);w.set_max_width_chars(65);systemState.pack_start(w,false,false,0);}
+ const systemState=box(true,4);const vmState=label('VM: проверка…','description');const detailState=label('','description');const backupState=label('Копии · —','description');
+ for(const w of [detailState,vmState,backupState]){w.set_ellipsize(Pango.EllipsizeMode.END);w.set_max_width_chars(65);systemState.pack_start(w,false,false,0);}
  controls.pack_start(systemState,false,false,0);
  let systemPending=false;
  function refreshSystem(){
@@ -119,9 +119,14 @@ app.connect('activate',()=>{
     if(GLib.get_monotonic_time()-deviceEdited>1200000)item.combo.set_active_id(data[item.selectedKey]||'');
    }
    deviceSync=false;const names=(data.vms||[]).join(', ');vmState.set_text(data.vm_available===false?'VM: служба недоступна':(names?`VM: ${names}`:'VM: все выключены'));
-   const last=data.backup?.last_success;
-   const date=last?GLib.DateTime.new_from_iso8601(last,GLib.TimeZone.new_local()):null;
-   backupState.set_text(`Last Backup: ${date?date.to_local().format('%d:%m:%Y'):'—'}`);
+   detailState.set_text(data.details||'');
+   detailState.set_tooltip_text('АКБ — остаточная ёмкость. tty — открытая локальная консоль.');
+   const b=data.backup||{};
+   const day=s=>s?GLib.DateTime.new_from_iso8601(s,GLib.TimeZone.new_local())?.to_local().format('%d.%m')||'—':'—';
+   const pct=b.full_pct==null?'':(' · '+(b.full_pct>=90?'⚠ ':'')+b.full_pct+'%');
+   const failed=b.state==='failed'||b.state==='error';
+   backupState.set_text('Полная '+day(b.full_date||b.last_full_success)+(b.full_failed?' !':'')+pct+'  ·  KeePass '+day(b.partial_date)+(b.partial_failed?' !':'')+(failed?' · сбой':''));
+   backupState.set_tooltip_text('Процент от лимита последнего проверенного полного архива. ! — ошибка запуска.');
   }catch(e){deviceSync=false;console.error(String(e));}});
  }
  refreshSystem();

@@ -1,0 +1,126 @@
+#!/usr/bin/python
+"""Keyboard actions for Awesome. Never start VMs or submit user text to search."""
+import difflib, json, os, subprocess as sp, sys, tomllib
+from pathlib import Path
+home=Path.home()
+run=Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))
+tools=home/'.local/bin'
+project=home/'Projects/workstation'
+cmd=sys.argv[1]
+def notify(message):
+    sp.run(['notify-send','Workspace',message])
+def out(*args):
+    return sp.run(args,text=True,stdout=sp.PIPE,stderr=sp.DEVNULL).stdout.strip()
+def check():
+    r=project/'rollback/xorg-20261219-G4HYMgY7'
+    if not (r/'SHA256SUMS').is_file():
+        print('Локальный комплект восстановления не найден')
+        return 1
+    names=[line.split('  ',1)[1] for line in (r/'SHA256SUMS').read_text().splitlines()]
+    ok=len(names)==10 and all((r/(n+'.sig')).is_file() for n in names)
+    ok=ok and not sp.run(['sha256sum','-c','--quiet','SHA256SUMS'],cwd=r).returncode
+    print('Xorg · архивы отката', 'OK' if ok else 'ОШИБКА')
+    packages=[Path(n).name.rsplit('-',3)[0] for n in names]
+    pins=set(out('pacman-conf','IgnorePkg').split())
+    missing=set(packages)-pins
+    if missing:print('Нет закрепления',*sorted(missing))
+    versions=out('pacman','-Q','xorg-server','nvidia-580xx-dkms')
+    print(versions)
+    print('Предлагаемые версии по локальной базе')
+    for line in out('pacman','-Qu').splitlines():
+        if line.split()[0] in packages or 'nvidia' in line:print(line)
+    compatible='xorg-server 21.1.26-' in versions and 'nvidia-580xx-dkms 580.' in versions
+    if not compatible:print('Сочетание версий выходит за пределы проверенного комплекта.')
+    return 0 if ok and not missing and compatible else 1
+if cmd=='check':
+    sys.exit(check())
+elif cmd=='doctor':
+    check()
+    for opt in ([],['--user']):
+        sp.run(['systemctl',*opt,'--failed','--no-pager'])
+    sp.run(['df','-h','/home','/vms'])
+    sp.run(['loginctl','list-sessions','--no-pager'])
+    for k,v in json.loads(out(tools/'workstation-status'))['rows']:print(k,v)
+elif cmd=='rescue':
+    print('Проверка файлов. Установка и перезапуск не выполняются.')
+    if not (project/'fix-xorg.sh').is_file():
+        input('Локальный сценарий отсутствует. Enter — закрыть')
+        sys.exit(1)
+    if sp.call(['bash',project/'fix-xorg.sh','--check']):
+        input('Проверка не пройдена. Не запускай восстановление. Enter — закрыть')
+        sys.exit(1)
+    print('При сбое входа нажми Ctrl+Alt+F3 и войди в систему.')
+    print('Только при том же конфликте ABI и закрытой графике:')
+    print('bash',project/'fix-xorg.sh')
+elif cmd=='net':
+    sp.run(['ip','-br','link','show','up'])
+    print('DNS example.com',out('getent','ahostsv4','example.com').split(' ')[0] or 'ошибка')
+    for title,args in [('Системный маршрут',['--noproxy','*']),('Throne Mixed',['--noproxy','','--proxy','socks5h://127.0.0.1:2080'])]:
+        print(title,flush=True)
+        sp.run(['curl','-q','-sSI','--max-time','15',*args,'-o','/dev/null','-w','HTTP %{http_code} · %{time_total} s\\n','https://example.com'])
+    print('Путь TUN подтверждается отдельно по журналу Throne.')
+elif cmd=='focus':
+    flag=run/'study-quiet'
+    if flag.exists():
+        sp.run(['dunstctl','reload'],check=True)
+        flag.unlink()
+        notify('Обычный режим')
+    else:
+        rules=(home/'.config/dunst/dunstrc').read_text()
+        for i,app in enumerate(['Discord','discord','AyuGram','Telegram Desktop','Telegram']):
+            rules+=f'\n[quiet-{i}]\nappname = "{app}"\nskip_display = true\n'
+        temp=run/'study-quiet.new'
+        temp.write_text(rules)
+        sp.run(['dunstctl','reload',temp],check=True)
+        temp.replace(flag)
+        notify('Фокус · без часов и всплывающих чатов. Повтори для выхода.')
+elif cmd=='privacy':
+    marker=run/'clip-paused'
+    if marker.exists():
+        sp.run(['systemctl','--user','stop','arch-clip.timer'])
+        sp.run([sys.argv[0],'resume'],check=True)
+    else:
+        pid=out('pgrep','-u',str(os.getuid()),'-x','greenclip')
+        if not pid.isdigit():sys.exit('Нет единственного процесса greenclip')
+        sp.run(['systemd-run','--user','--collect','--unit=arch-clip','--on-active=5min',str(Path(__file__).resolve()),'resume'],check=True)
+        marker.touch()
+        sp.run(['kill','-TERM',pid],check=True)
+        notify('История на паузе до 5 минут. Очисти буфер до возобновления.')
+elif cmd=='resume':
+    marker=run/'clip-paused'
+    if marker.exists():
+        if not out('pgrep','-u',str(os.getuid()),'-x','greenclip'):
+            sp.run(['systemd-run','--user','--collect','/usr/bin/greenclip','daemon'],check=True)
+        marker.unlink()
+        notify('История буфера возобновлена')
+elif cmd=='local':
+    words=tomllib.loads((home/'.config/otter-launcher/config.toml').read_text())['modules']
+    query=os.environ.get('OTTER_ARGUMENT','').lower().strip()
+    opts={w['prefix']:w.get('description','') for w in words if not w.get('hidden')}
+    picks=[k for k,v in opts.items() if query in k or query in v.lower()]
+    picks=picks or difflib.get_close_matches(query,opts,n=5,cutoff=.45)
+    notify(' · '.join(picks[:6])+'  |  g запрос — Google')
+elif cmd=='re':
+    options=[(1,'Atlas',[home/'learning/linux-re/reference/target/release/linux-re-atlas']),
+             (2,'Терминал',['kitty','--directory',home/'learning/linux-re']),
+             (3,'Ghidra',[tools/'reverse-ghidra']),
+             (4,'Obsidian',['obsidian']),
+             (4,'Codex',['kitty','--class','codex-terminal','--directory',home/'learning/linux-re','-e','codex','resume'])]
+    print('Учёба · Enter распределит уже открытые окна по столам')
+    for i,(_,name,_) in enumerate(options,1):print(i,name)
+    pick=input('Номера для запуска недостающих программ или Enter > ')
+    code="""local seen={} for _,c in ipairs(client.get()) do
+    if c.class and c.type=='normal' and not c.transient_for then
+      local k=c.class:lower()
+      if k=='linux-re-atlas' or k=='kitty' or k=='ghidra-ghidra' or k:find('obsidian',1,true) or k:find('codex',1,true) then
+        tiffany.route(c,false) table.insert(seen,k)
+      end
+    end end tiffany.view_tag(4) return 'READY '..table.concat(seen,',')"""
+    seen=out('awesome-client',code)
+    if 'READY' not in seen:sys.exit('Правила Awesome пока не загружены')
+    for i,(_,_,args) in enumerate(options):
+        if str(i+1) in pick and ['atlas','kitty','ghidra','obsidian','codex'][i] not in seen:
+            sp.Popen(args,start_new_session=True,stdin=sp.DEVNULL,stdout=sp.DEVNULL,stderr=sp.DEVNULL)
+else:
+    sys.exit(2)
+if cmd in ('doctor','net','rescue') and sys.stdin.isatty():input('Enter — закрыть…')

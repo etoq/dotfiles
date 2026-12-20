@@ -23,7 +23,37 @@ def status():
   sinks,sources,sink,source,vms=[x.result() for x in queries]
  try:backup=json.loads((H/'.local/state/workstation-backup/status.json').read_text())
  except (OSError,ValueError):backup={'state':'not_configured','last_success':None}
- return dict(sinks=sinks,sources=sources,default_sink=sink,default_source=source,vms=vms['names'],vm_available=vms['available'],backup=backup)
+ root=H/'.local/state/workstation-backup/runs'
+ for scope,pattern in [('full','????????T??????Z'),('partial','*-partial')]:
+  runs=sorted(root.glob(pattern),reverse=True)
+  if not runs: continue
+  for folder in runs:
+   try:r=json.loads((folder/'result.json').read_text())
+   except (OSError,ValueError):continue
+   if r.get('state')=='success' and r.get('restore_verified') and r.get('scope')==scope:
+    backup[scope+'_date']=r.get('last_success')
+    if scope=='full':
+     try:
+      limit=json.loads((H/'.config/workstation-backup/plan.json').read_text())['storage']['max_archive_bytes']
+      backup['full_pct']=round(100*r['archive_bytes']/limit,1)
+     except (ValueError,KeyError,OSError,ZeroDivisionError):pass
+    break
+  if command(['systemctl','--user','is-failed','workstation-backup@'+('keepass' if scope=='partial' else 'full')+'.service'])=='failed':
+   backup[scope+'_failed']=True
+ import os
+ runtime=Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))
+ try:bar=json.loads((runtime/'panel-lab-awesome/status.json').read_text())
+ except (OSError,ValueError):bar={}
+ gpu=Path('/sys/module/nvidia/version')
+ health=bar.get('battery_health')
+ details=[bar.get('net_label',''), 'АКБ '+str(health)+'%' if health else '',
+          'NVIDIA '+gpu.read_text().strip() if gpu.is_file() else '']
+ if (runtime/'study-quiet').exists():details.append('Фокус')
+ if (runtime/'clip-paused').exists():details.append('Буфер на паузе')
+ ttys=command(['ps','-u',str(os.getuid()),'-o','tty=,comm='])
+ consoles=sorted({r.split()[0] for r in ttys.splitlines() if r.startswith('tty') and r.split()[-1] in ('bash','fish','zsh')})
+ if consoles:details.insert(0,'⚠ '+', '.join(consoles))
+ return dict(details=' · '.join(filter(None,details)),sinks=sinks,sources=sources,default_sink=sink,default_source=source,vms=vms['names'],vm_available=vms['available'],backup=backup)
 action=sys.argv[1] if len(sys.argv)>1 else 'status'
 if action=='status':print(json.dumps(status(),ensure_ascii=False))
 elif action in ('set-sink','set-source') and len(sys.argv)==3:

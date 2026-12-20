@@ -225,6 +225,8 @@ def clock(seconds):
 
 def bar_text():
     """Read-only Polybar query: no schema writes or service activation."""
+    if (Path(os.environ.get('XDG_RUNTIME_DIR',f'/run/user/{os.getuid()}'))/'study-quiet').exists():
+        return ''
     try:
         with contextlib.closing(sqlite3.connect(
                 (STATE / 'activity.sqlite3').as_uri() + '?mode=ro', uri=True, timeout=.1)) as db:
@@ -300,7 +302,7 @@ def dashboard(screen, db, initial_kind=None, initial_seconds=None):
         lines += report_lines(db, page)
         footer = ['1/2/3 новый таймер · пробел пауза/продолжить · C отменить',
                   'D день · W 7 дней · M месяц · A 30 дней · ↑↓ прокрутка',
-                  'Q закрыть окно — таймер продолжится в фоне', message]
+                  'F фокус без часов · Q закрыть окно', message]
         room = max(1, height-len(footer)-1)
         offset = min(offset, max(0, len(lines)-room))
         for row, line in enumerate(lines[offset:offset+room]):
@@ -321,7 +323,10 @@ def dashboard(screen, db, initial_kind=None, initial_seconds=None):
         if key in (ord('q'), 27):
             return
         try:
-            if key in (ord('1'), ord('2'), ord('3')):
+            if key in (ord('f'), ord('а')):
+                sp.run([str(Path.home()/'dotfiles/scripts/local-bin/arch-actions'), 'focus'])
+                message = 'Фокус включён' if (Path(os.environ['XDG_RUNTIME_DIR'])/'study-quiet').exists() else 'Обычный режим'
+            elif key in (ord('1'), ord('2'), ord('3')):
                 prompt({ord('1'): 'work', ord('2'): 'rest', ord('3'): 'none'}[key])
                 offset, message = 0, ''
             elif key == ord(' '):

@@ -285,12 +285,12 @@
     "raw_argument": false
   },
   "upd": {
-    "command": "exec kitty -e \"$HOME/.local/bin/workstation-update\" pacman",
+    "command": "exec kitty -e \"$HOME/.local/bin/workstation-update\" pacman --verify",
     "url_encoded": false,
     "raw_argument": false
   },
   "yupd": {
-    "command": "exec kitty -e \"$HOME/.local/bin/workstation-update\" yay",
+    "command": "exec kitty -e \"$HOME/.local/bin/workstation-update\" yay --verify",
     "url_encoded": false,
     "raw_argument": false
   },
@@ -355,9 +355,9 @@
     "raw_argument": false
   },
   "__search": {
-    "command": "xdg-open 'https://www.google.com/search?q={}'",
+    "command": "exec $HOME/dotfiles/scripts/local-bin/arch-actions local",
     "url_encoded": true,
-    "raw_argument": false
+    "raw_argument": true
   },
   "ol": {
     "command": "exec \"$HOME/.local/bin/workstation-away\" --apply",
@@ -421,6 +421,41 @@
   },
   "clean": {
     "command": "exec kitty --class otter-tools --start-as maximized -e \"$HOME/.local/bin/weekly-clean\" --apply --pause",
+    "url_encoded": false,
+    "raw_argument": false
+  },
+  "g": {
+    "command": "xdg-open 'https://www.google.com/search?q={}'",
+    "url_encoded": true,
+    "raw_argument": false
+  },
+  "re": {
+    "command": "exec kitty --class otter-tools -e $HOME/dotfiles/scripts/local-bin/arch-actions re",
+    "url_encoded": false,
+    "raw_argument": false
+  },
+  "focus": {
+    "command": "exec $HOME/dotfiles/scripts/local-bin/arch-actions focus",
+    "url_encoded": false,
+    "raw_argument": false
+  },
+  "doctor": {
+    "command": "exec kitty --class otter-tools -e $HOME/dotfiles/scripts/local-bin/arch-actions doctor",
+    "url_encoded": false,
+    "raw_argument": false
+  },
+  "rescue": {
+    "command": "exec kitty --class otter-tools -e $HOME/dotfiles/scripts/local-bin/arch-actions rescue",
+    "url_encoded": false,
+    "raw_argument": false
+  },
+  "privacy": {
+    "command": "exec $HOME/dotfiles/scripts/local-bin/arch-actions privacy",
+    "url_encoded": false,
+    "raw_argument": false
+  },
+  "net": {
+    "command": "exec kitty --class otter-tools -e $HOME/dotfiles/scripts/local-bin/arch-actions net",
     "url_encoded": false,
     "raw_argument": false
   }
