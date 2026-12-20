@@ -33,7 +33,7 @@ lockargs+=(
     --date-str="%d.%m.%Y" --date-pos="ix:iy-110"
     --date-color=C5D6D8cc --date-font="$font" --date-size=16 --date-align=0
     --greeter-pos="ix:iy+90" --greeter-align=0 --greeter-size=14
-    --layout-pos="ix:iy+120" --layout-align=0
+    --keylayout=1 --layout-pos="ix:iy+86" --layout-align=0 --layout-size=15
     --verif-pos="ix:iy+60" --verif-align=0
     --wrong-pos="ix:iy+60" --wrong-align=0
     --modif-pos="ix:iy+145" --modif-align=0
@@ -57,4 +57,11 @@ if [[ -f "$HOME/.config/desktop-theme/current/lock.png" ]]; then
     wrongcolor=ffffffff
     modifcolor=ccccccff
     lockargs+=(--date-color=e0e0e0cc)
+fi
+
+# EN/RU glyphs for the lock indicator only. Keep plain names as fallback.
+codes_dir="$HOME/dotfiles/configs/betterlockscreen/layout-codes"
+if [[ -r "$codes_dir/fonts.conf" && -r "$codes_dir/LockCodes.ttf" ]]; then
+    export FONTCONFIG_FILE="$codes_dir/fonts.conf"
+    lockargs+=(--layout-font="Eto Lock Codes")
 fi
